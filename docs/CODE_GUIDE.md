@@ -262,7 +262,7 @@ One view serves both create and edit: `Views/Courses/Form.cshtml`. Validation ru
 
 ## Part 12 – AI study assistant (Project #4)
 
-**Owner: Not assigned yet**
+**Owner: Ali Kanjo** for 12.1 and 12.2 (materials, the assistant, the AI client and the `.env` settings); **Kenan Aljabi** for 12.3 (practice quizzes and recommendations)
 
 ### 12.1 Uploading material
 
@@ -300,6 +300,8 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 
 ### 12.3 Practice quizzes and study recommendations (FR-10, FR-11)
 
+**Owner: Kenan Aljabi**
+
 | Step | Where |
 |---|---|
 | Quiz list and the "Generate a quiz" form | `QuizzesController.Index` → `QuizRepository.ListForStudentAsync` → `Views/Quizzes/Index.cshtml` |
@@ -319,7 +321,7 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 
 ## Part 13 – Tutors manage their courses (FR-07)
 
-**Owner: Not assigned yet**
+**Owner: Kenan Aljabi** (it extends the tutor profile page from Part 9)
 
 | Action | Where |
 |---|---|
@@ -331,7 +333,7 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 
 ## Part 14 – AI usage monitoring and AI access (FR-13)
 
-**Owner: Not assigned yet**
+**Owner: Ammar Azzan** (it extends the admin pages from Part 7)
 
 | Action | Where |
 |---|---|
@@ -342,7 +344,7 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 
 ## Part 15 – Change and reset password (Project #4)
 
-**Owner: Not assigned yet**
+**Owner: Ammar Azzan** (it extends the account pages from Part 5)
 
 | Action | Where |
 |---|---|
@@ -355,7 +357,7 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 
 ## Part 16 – Automated tests (Project #4)
 
-**Owner: Not assigned yet**
+**Owner: Ammar Azzan** (test scripts and the test report)
 
 | File | What it does |
 |---|---|
@@ -372,7 +374,7 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 
 ## Part 17 – AI roadmap (student dashboard, Project #2 design)
 
-**Owner: Not assigned yet**
+**Owner: Ali Kanjo** (it uses Kenan's quiz pages from 12.3 for taking the section quiz)
 
 The AI splits a course's materials into sections. Each section ends with a quiz; **75% or more unlocks the next section**, a lower score keeps the student on the same section until they pass.
 

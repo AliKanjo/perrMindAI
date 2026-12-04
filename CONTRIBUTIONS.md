@@ -1,6 +1,8 @@
 # Contribution summary
 
-PeerMind AI – SOFT3111 Project #3
+PeerMind AI – SOFT3111 Project #3 and Project #4
+
+Each member continues the area they built in Project #3. [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md) explains every part class by class.
 
 ## Group members
 
@@ -14,6 +16,14 @@ PeerMind AI – SOFT3111 Project #3
 - **Local environment and testing:** set up the database in XAMPP, imported the scripts, and ran and tested the application locally.
 - **Coordination:** organised the group's documentation and the contribution summary.
 
+**Project #4**
+
+- **AI study assistant – materials (FR-08):** uploading PDFs under *My materials* with type, size and header checks, private storage, reading the text page by page and storing it with page numbers, switching a material on or off as an AI source (Fetch + JSON) and deleting it. Main files: `Controllers/MaterialsController.cs`, `Services/MaterialStorage.cs`, `Services/PdfTextExtractor.cs`, `Data/MaterialRepository.cs`, `Views/Materials/Index.cshtml`.
+- **AI study assistant – questions and answers (FR-09):** the chat page, finding the best matching pages, sending only those pages to the AI, page references in the answer, the honest "not in your materials" answer, the limit of 30 questions per hour and usage logging. Main files: `Controllers/AssistantController.cs`, `Services/StudyAssistant.cs`, `Services/SourceFinder.cs`, `Data/AssistantRepository.cs`, `Views/Assistant/Index.cshtml`, `wwwroot/js/assistant.js`.
+- **AI client and settings:** one client for Anthropic and Groq (request formats, reasoning models, time-outs, friendly errors) and reading the API key and database connection from a `.env` file. Main files: `Services/AiClient.cs`, `Helpers/DotEnvFile.cs`, `.env.example`.
+- **AI roadmap (student dashboard):** the AI splits a course's materials into sections with a lesson each; section quizzes unlock the next section at 75%, otherwise the student repeats the section. Main files: `Controllers/RoadmapController.cs`, `Services/RoadmapGenerator.cs`, `Data/RoadmapRepository.cs`, `Models/RoadmapModels.cs`, `Views/Roadmap/`, `QuizGenerator.GenerateForSectionAsync`.
+- **Database for Project #4:** the new stored procedures for materials, chats, quizzes, passwords, tutor courses and roadmaps (`sp_material_*`, `sp_ai_*`, `sp_quiz_*`, `sp_password_reset_*`, `sp_tutor_remove_course`, `sp_roadmap_*`, `sp_section_quiz_create`), the 75% unlocking in `sp_quiz_submit`, and the new demo data.
+
 ### Ammar Azzan – 22COMP1048
 
 - **Accounts – registration and log-in:** the registration form (restricted to university e-mail domains), the simulated e-mail verification page, log-in and log-out with a "remember me" option, and the lock-out after five failed log-ins. Main files: `Controllers/AccountController.cs`, `Services/SessionUserValidator.cs`, `Views/Account/Login.cshtml`, `Register.cshtml`, `VerifyEmail.cshtml`.
@@ -23,6 +33,13 @@ PeerMind AI – SOFT3111 Project #3
 - **Admin – dashboard and user management:** the admin dashboard and the user list with search and filters (role and status), the user details page, suspending or re-activating an account, and deleting an account that has no activity. Main files: `Controllers/AdminController.cs`, `Views/Admin/`.
 - **Admin – reports and moderation:** the moderation page where the administrator dismisses a report, warns the user or suspends the user, the decision log, and the report pop-up that students and tutors use to send a report. Main files: `Controllers/ModerationController.cs`, `Data/ReportRepository.cs`, `Views/Moderation/Index.cshtml`, `Views/Shared/_ReportModal.cshtml`.
 - **Workflow 2 – admin decision on tutor applications:** the tutor verification page where the administrator reviews pending applications, downloads the transcript (administrators only), and approves, rejects with a reason or asks for more information; approval turns the student into a tutor. Main files: `Controllers/VerificationController.cs`, `Views/Verification/Index.cshtml`, `Data/ApplicationRepository.cs` (`ListPendingAsync`, `ApproveAsync`, `RejectAsync`, `RequestInfoAsync`).
+
+**Project #4**
+
+- **Change password:** a separate form on the profile page that checks the current password and the password rules before saving the new one. Main files: `Controllers/AccountController.cs` (`ChangePassword`), `Views/Account/Profile.cshtml`, `Models/AccountModels.cs` (`ChangePasswordForm`, `PasswordRules`).
+- **Forgot and reset password:** the "forgot password" page that gives the same answer for every e-mail, the one-time reset link valid for 30 minutes (the e-mail is simulated in the terminal), and the reset page. Main files: `Controllers/AccountController.cs` (`ForgotPassword`, `ResetPassword`), `Services/DemoEmailSender.cs`, `Views/Account/ForgotPassword.cshtml`, `ResetPassword.cshtml`, `ResetPasswordInvalid.cshtml`.
+- **AI usage monitoring and AI access (FR-13):** the admin's *AI usage* page (requests, tokens, answer time and failures per day, feature and user) and the switch that turns the AI features off or on for one user. Main files: `Controllers/AdminController.cs` (`AiUsage`, `SetAiAccess`), `Data/AiUsageRepository.cs`, `Views/Admin/AiUsage.cshtml`, `Views/Admin/UserDetails.cshtml`.
+- **Automated tests and test report:** the five Playwright browser test scripts (193 checks, run in Chromium and Microsoft Edge), the speed test, the stand-in for the AI providers, and the test report with 61 test cases. Main files: `tests/browser/`, `docs/TEST_REPORT.md`, `docs/TEST_REPORT.pdf`.
 
 ### Kenan Aljabi – 21COMP1073
 
@@ -35,6 +52,13 @@ PeerMind AI – SOFT3111 Project #3
 - Shared layout and front-end: the sidebar and top-bar layouts (`Views/Shared/_Layout.cshtml`, `_PublicLayout.cshtml`), the stylesheet carried over from the Project #2 prototype (`wwwroot/css/site.css`), and the shared JavaScript for toasts, pop-ups, the fetch helper and client-side form validation (`wwwroot/js/site.js`).
 - Landing page and student dashboard: the public home page with the top tutors from the database, and the student dashboard with upcoming sessions and sessions to review. Main files: `Controllers/HomeController.cs` (`Index`), `Controllers/StudentController.cs`, `Views/Home/Index.cshtml`, `Views/Student/Index.cshtml`.
 - Testing: tested the areas above with the demo accounts, including the error cases (invalid form, duplicate course code, deleting a course that is in use, overlapping time slots).
+
+**Project #4**
+
+- **AI practice quizzes (FR-10):** the *Practice quizzes* page, generating a quiz from one material with the AI (JSON answer, every question checked: four different options, one correct answer, a real page), taking the quiz with a progress bar, scoring, retrying and deleting. Main files: `Controllers/QuizzesController.cs`, `Services/QuizGenerator.cs`, `Data/QuizRepository.cs`, `Models/QuizModels.cs`, `Views/Quizzes/`.
+- **Study recommendations (FR-11):** the results page with explanations and page references, the recommendations (review a topic or pages, retry, find a tutor) on the results page and on the dashboard, and dismissing them with Fetch. Main files: `Views/Quizzes/Result.cshtml`, `Views/Student/Index.cshtml`, `wwwroot/js/recommendations.js`, `QuizzesController.Dismiss`.
+- **Tutors manage their courses (FR-07):** the "Courses you teach" card on the tutor profile, removing a course (refused for the last course or while sessions for it are open), and applying to teach more courses. Main files: `Controllers/TutorController.cs` (`RemoveCourse`), `Views/Tutor/Profile.cshtml`, `Data/TutorRepository.cs` (`RemoveCourseAsync`), `Controllers/TutorApplicationController.cs` (re-application of approved tutors).
+- **User experience on small screens:** the menu button with the slide-in sidebar on phones and tablets, and rows and tables that fit narrow screens. Main files: `Views/Shared/_Layout.cshtml`, `wwwroot/css/site.css`, `wwwroot/js/site.js`.
 
 ## Work areas in this project
 
@@ -53,3 +77,9 @@ PeerMind AI – SOFT3111 Project #3
 | Shared layout, styles, client-side validation, toasts | `Views/Shared/`, `wwwroot/css/site.css`, `wwwroot/js/site.js`, `Helpers/Ui.cs` |
 | Notifications and error pages | `Controllers/NotificationsController.cs`, `Controllers/HomeController.cs`, `Views/Notifications/`, `Views/Shared/Error.cshtml` |
 | Testing and documentation | `README.md` |
+| AI study assistant: materials, questions with page references, AI client | `Controllers/MaterialsController.cs`, `Controllers/AssistantController.cs`, `Services/`, `Views/Materials/`, `Views/Assistant/` |
+| AI practice quizzes and study recommendations | `Controllers/QuizzesController.cs`, `Services/QuizGenerator.cs`, `Views/Quizzes/` |
+| AI roadmap: sections unlocked by a 75% section quiz | `Controllers/RoadmapController.cs`, `Services/RoadmapGenerator.cs`, `Views/Roadmap/` |
+| Change and reset password | `Controllers/AccountController.cs`, `Views/Account/` |
+| AI usage monitoring and AI access | `Controllers/AdminController.cs`, `Data/AiUsageRepository.cs`, `Views/Admin/AiUsage.cshtml` |
+| Automated tests and test report | `tests/browser/`, `docs/TEST_REPORT.md` |
