@@ -21,7 +21,7 @@ Most test cases were run **automatically** with four browser test scripts (Playw
 
 **Test environment:** Ubuntu 24.04, .NET SDK 8.0.134, MariaDB 10.11.14, Chromium (Playwright) and Microsoft Edge 158. Phone and tablet tests used the iPhone 13 and iPad (7th gen.) browser profiles. A fifth script, `performance.test.js`, measures response times.
 
-**About the AI tests:** the application supports two AI providers, Anthropic (Claude) and Groq, chosen in the settings. The AI tests used a local stand-in for both (`tests/browser/fake-claude.js`). It answers in the same formats as the real APIs, rejects requests without the right key and headers, returns quiz questions (including one broken question the application must skip), and can simulate an error, a time-out, an unusable answer and an "I cannot answer" reply. This makes the tests repeatable and free. The real APIs were not called during testing because no API key was available in the test environment; test case TC-38 is the check the team must do with a real key before the presentation.
+**About the AI tests:** the application supports two AI providers, Anthropic (Claude) and Groq, chosen in the settings. The AI tests used a local stand-in for both (`tests/browser/fake-claude.js`). It answers in the same formats as the real APIs, rejects requests without the right key and headers, returns quiz questions (including one broken question the application must skip), and can simulate an error, a time-out, an unusable answer and an "I cannot answer" reply. This makes the tests repeatable and free. The automated scripts did not call the real APIs, so that they need no key. Test case TC-38 was then run by hand with a real Groq key (model `openai/gpt-oss-120b`).
 
 ## 2. Summary
 
@@ -32,8 +32,8 @@ Most test cases were run **automatically** with four browser test scripts (Playw
 | Exceptional situations | 10 | 10 | 0 | 0 |
 | Security | 7 | 7 | 0 | 0 |
 | Non-functional requirements | 2 | 2 | 0 | 0 |
-| To be run with a real API key | 1 | – | – | 1 |
-| **Total** | **53** | **52** | **0** | **1** |
+| Real API key (manual) | 1 | 1 | 0 | 0 |
+| **Total** | **53** | **53** | **0** | **0** |
 
 The four automated browser scripts ran **151 individual checks, and all 151 passed in Chromium and again in Microsoft Edge**: 47 for the Project #3 workflows, 20 for moderation, 48 for the first Project #4 additions and 36 for quizzes, tutor courses and AI usage. The AI checks also passed with the Groq request format (11 checks). The scripts found no JavaScript errors in the browser and no unhandled errors in the server log. Defects found while testing were fixed before this final run (see section 4).
 
@@ -116,11 +116,11 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 | TC-51 | Speed (NFR-03) | `performance.test.js`: request 23 database-backed pages as the three roles, 25 times one after another and 10 times at once each (805 requests, AI excluded). | At least 95% of the requests finish within 2 seconds. | All 805 requests succeeded; median 8 ms, 95th percentile 25 ms, slowest 30 ms: 100% within 2 seconds. | Pass |
 | TC-52 | Browser support (NFR-06) | Run all four browser test scripts in Chromium and in Microsoft Edge 158. | Every workflow works in both browsers. | 151 of 151 checks passed in Chromium and 151 of 151 in Edge. | Pass |
 
-### 3.6 To be run with a real API key
+### 3.6 Real API key (manual)
 
 | ID | Functionality | Input / actions | Expected result | Actual result | Result |
 |---|---|---|---|---|---|
-| TC-38 | AI features with a real API key | Put a real Groq or Anthropic API key in `.env` (or `appsettings.Local.json`). Ask Aylin's chat "Explain LIFO vs FIFO", then generate a 5-question quiz from "Lecture 5 – Stacks.pdf". | A plain-language answer that cites the Lecture 5 or Syllabus pages; a sensible quiz with explanations. | – (no key in the test environment; the team runs this before the presentation) | Not run |
+| TC-38 | AI features with a real API key | Put a real Groq or Anthropic API key in `.env` (or `appsettings.Local.json`). Ask Aylin's chat "Explain LIFO vs FIFO", then generate a 5-question quiz from "Lecture 5 – Stacks.pdf". | A plain-language answer that cites the Lecture 5 or Syllabus pages; a sensible quiz with explanations. | Run with a real Groq key (`openai/gpt-oss-120b`). The chat explained LIFO vs FIFO and BFS in plain language with clickable page references. The quiz "Stacks – Lecture 5 Practice Quiz" had 5 sensible questions (LIFO, push, pop, stack vs queue, enqueue), each with an explanation and a page source (p.3, p.8). Answering 3 of 5 correctly gave 60% "Not quite there yet" (pass mark 75%), showed the correct answers for the 2 missed questions and recommended reviewing "Stacks", asking the AI and finding a Data Structures tutor. | Pass |
 
 ## 4. Defects found and fixed during testing
 
@@ -130,6 +130,8 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 | 2 | Phone screenshots | On "My bookings" the text of each row was squeezed into a narrow column. | Rows wrap on phones: text beside the avatar, badge and buttons below. |
 | 3 | TC-12 | The AI-access check compared a setting with text in SQL and failed with "Illegal mix of collations" when the database and connection collations differ. | The value is compared in C# instead. |
 | 4 | TC-23 | When a page script handled a form itself, the shared script still showed "Please correct the highlighted fields", hiding the real message. | The shared script leaves such forms alone. |
+| 5 | TC-38 | The default Groq model (`llama-3.3-70b-versatile`) was no longer offered by Groq, so every AI request failed with "404 model not found". | The default model is now `openai/gpt-oss-120b`; the model can be changed with `AI_MODEL` in `.env`. |
+| 6 | TC-38 | The `gpt-oss` model writes page references as 【1】 instead of [1], so they were shown as plain text instead of links. | Both forms are turned into page links. |
 
 ## 5. Screenshots
 
