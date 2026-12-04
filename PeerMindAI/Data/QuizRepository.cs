@@ -57,8 +57,9 @@ public class QuizRepository
         return Database.OutInt(newId);
     }
 
+    /// <summary>Adds a question; <paramref name="materialId"/> null = the quiz's own material.</summary>
     public async Task<int> AddQuestionAsync(int quizId, int studentId, int number, string text, string? explanation,
-        int? topicId, int? page)
+        int? topicId, int? page, int? materialId = null)
     {
         var newId = Database.Out("p_new_question_id");
         await _db.ExecuteProcedureAsync("sp_quiz_add_question",
@@ -68,6 +69,7 @@ public class QuizRepository
             Database.In("p_question_text", text),
             Database.In("p_explanation", explanation),
             Database.In("p_topic_id", topicId),
+            Database.In("p_material_id", materialId),
             Database.In("p_source_page", page),
             newId);
         return Database.OutInt(newId);

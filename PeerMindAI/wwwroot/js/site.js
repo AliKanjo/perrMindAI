@@ -215,6 +215,8 @@
         }
         // stop double submissions (for example booking the same slot twice)
         $$('button[type="submit"]', form).forEach(button => button.classList.add('spin'));
+        // data-busy-text="..." on the clicked button explains a long wait (AI requests)
+        if (event.submitter?.dataset.busyText) event.submitter.textContent = event.submitter.dataset.busyText;
     });
 
     // re-check a field as soon as the user changes it

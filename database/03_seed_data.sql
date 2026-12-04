@@ -191,7 +191,7 @@ INSERT INTO roadmap_sections (section_id, roadmap_id, section_number, title, les
  (5, 1, 5, 'Graphs', 'Graph representations, BFS and DFS.',              40, 6, 'Locked', NULL);
 
 INSERT INTO section_references (section_id, material_id, page_number) VALUES
- (3, 2, 3), (3, 3, 2), (3, 1, 4), (1, 1, 1), (2, 4, 1);
+ (3, 2, 3), (3, 2, 8), (3, 3, 2), (3, 1, 4), (1, 1, 1), (2, 4, 1), (5, 3, 9);
 
 -- ---------- Section 3 quiz (5 questions) and Aylin's first, failed attempt ----------
 INSERT INTO quizzes (quiz_id, student_id, course_id, section_id, material_id, title, pass_mark_percent, generated_by_ai, created_at) VALUES
@@ -328,7 +328,7 @@ INSERT INTO notifications (user_id, type, title, body, link_url, is_read, create
  (2,  'Booking',       'Booking confirmed',   'Elif Demir confirmed your Data Structures session.',   '/bookings/9',     0, @now - INTERVAL 2 MINUTE),
  (2,  'Message',       'Tutor reply',         'Marcus Lee replied to your message about integrals.', '/bookings/11',    0, @now - INTERVAL 1 HOUR),
  (2,  'StudyReminder', 'Study reminder',      'Section 3 quiz is waiting - keep your 7-day streak!', '/roadmap/1',      0, @now - INTERVAL 3 HOUR),
- (2,  'Quiz',          'Quiz result',         'You scored 60% in Section 3 · Stacks and Queues.',    '/quiz-results/1', 1, @now - INTERVAL 1 DAY),
+ (2,  'Quiz',          'Quiz result',         'You scored 60% in Section 3 · Stacks and Queues.',    '/quizzes/results/1', 1, @now - INTERVAL 1 DAY),
  (2,  'Review',        'Rate your session',   'How was your session with Mei Tanaka?',               '/bookings/2',     1, @now - INTERVAL 2 DAY),
  (3,  'Booking',       'New booking request', 'Aylin Kaya requested a Data Structures session.',     '/tutor/requests', 0, @now - INTERVAL 5 HOUR),
  (3,  'Booking',       'New booking request', 'Can Özkan requested an Algorithms session.',          '/tutor/requests', 0, @now - INTERVAL 4 HOUR),

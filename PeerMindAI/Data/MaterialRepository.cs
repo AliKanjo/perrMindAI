@@ -99,13 +99,14 @@ public class MaterialRepository
     /// <summary>All text pieces of one material owned by the student, in order (for quiz generation).</summary>
     public Task<List<SourceChunk>> GetChunksOfMaterialAsync(int studentId, int materialId) =>
         _db.QuerySqlAsync(
-            @"SELECT ch.chunk_id, m.file_name, ch.page_number, ch.content
+            @"SELECT ch.chunk_id, ch.material_id, m.file_name, ch.page_number, ch.content
               FROM document_chunks ch JOIN course_materials m ON m.material_id = ch.material_id
               WHERE m.material_id = @material_id AND m.uploaded_by = @student_id
               ORDER BY ch.chunk_index",
             r => new SourceChunk
             {
                 ChunkId = r.Int("chunk_id"),
+                MaterialId = r.Int("material_id"),
                 FileName = r.Text("file_name"),
                 PageNumber = r.IntOrNull("page_number"),
                 Content = r.Text("content")
@@ -119,7 +120,7 @@ public class MaterialRepository
     /// </summary>
     public Task<List<SourceChunk>> GetSearchableChunksAsync(int studentId, int? courseId) =>
         _db.QuerySqlAsync(
-            @"SELECT ch.chunk_id, m.file_name, ch.page_number, ch.content
+            @"SELECT ch.chunk_id, ch.material_id, m.file_name, ch.page_number, ch.content
               FROM document_chunks ch
               JOIN course_materials m ON m.material_id = ch.material_id
               WHERE m.uploaded_by = @student_id AND m.processing_status = 'Processed' AND m.use_as_ai_source = 1
@@ -128,6 +129,7 @@ public class MaterialRepository
             r => new SourceChunk
             {
                 ChunkId = r.Int("chunk_id"),
+                MaterialId = r.Int("material_id"),
                 FileName = r.Text("file_name"),
                 PageNumber = r.IntOrNull("page_number"),
                 Content = r.Text("content")

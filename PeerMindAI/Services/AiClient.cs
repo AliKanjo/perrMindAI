@@ -43,7 +43,7 @@ public class AiClient
         var baseUrl = configuration["AI:BaseUrl"] is { Length: > 0 } url ? url
                     : _isGroq ? "https://api.groq.com" : "https://api.anthropic.com";
         _http.BaseAddress = new Uri(baseUrl);
-        _http.Timeout = TimeSpan.FromSeconds(configuration.GetValue("AI:TimeoutSeconds", 30));
+        _http.Timeout = TimeSpan.FromSeconds(configuration.GetValue("AI:TimeoutSeconds", 60));
     }
 
     public string Provider { get; }

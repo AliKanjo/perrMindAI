@@ -19,15 +19,17 @@ public class QuizGenerator
     private static readonly string[] Labels = { "A", "B", "C", "D" };
 
     private readonly QuizRepository _quizzes;
+    private readonly RoadmapRepository _roadmaps;
     private readonly MaterialRepository _materials;
     private readonly AssistantRepository _assistant;
     private readonly AiClient _ai;
     private readonly ILogger<QuizGenerator> _logger;
 
-    public QuizGenerator(QuizRepository quizzes, MaterialRepository materials, AssistantRepository assistant, AiClient ai,
-        ILogger<QuizGenerator> logger)
+    public QuizGenerator(QuizRepository quizzes, RoadmapRepository roadmaps, MaterialRepository materials,
+        AssistantRepository assistant, AiClient ai, ILogger<QuizGenerator> logger)
     {
         _quizzes = quizzes;
+        _roadmaps = roadmaps;
         _materials = materials;
         _assistant = assistant;
         _ai = ai;
@@ -111,10 +113,106 @@ public class QuizGenerator
         }
         prompt.Append($"Write {questionCount} questions.");
 
+        var parsed = await AskForQuestionsAsync(studentId, system, prompt.ToString(), questionCount, pages, "page");
+        var title = string.IsNullOrWhiteSpace(parsed.Title) ? $"Quiz – {material.FileName}" : parsed.Title;
+        return (Shorten(title, 150), parsed.Questions);
+    }
+
+    /// <summary>
+    /// Generates and stores the quiz at the end of an AI roadmap section and returns its id.
+    /// The questions come from the material pages the section's lesson was built from; every
+    /// question keeps its own material and page. A locked section is refused (also by the database).
+    /// </summary>
+    public async Task<int> GenerateForSectionAsync(int studentId, SectionPage section, int questionCount)
+    {
+        if (section.IsLocked)
+        {
+            throw new DbRuleException("This section is locked. Pass the quiz of the previous section first.");
+        }
+        if (await _assistant.CountRecentQuestionsAsync(studentId, "QuizGenerator") >= MaxQuizzesPerHour)
+        {
+            throw new DbRuleException($"You can generate up to {MaxQuizzesPerHour} quizzes per hour. Please try again later.");
+        }
+
+        var chunks = await _roadmaps.GetSectionChunksAsync(studentId, section.SectionId);
+        if (chunks.Count == 0)
+        {
+            // no page references (or the material was removed): use the best matching pages of the course
+            var courseChunks = await _materials.GetSearchableChunksAsync(studentId, section.CourseId);
+            chunks = SourceFinder.FindRelevant($"{section.Title} {section.TopicName} {section.LessonContent}", courseChunks, 8);
+        }
+        if (chunks.Count == 0)
+        {
+            throw new DbRuleException("There is no material text for this section. Upload the course materials and rebuild the roadmap.");
+        }
+
+        var excerpts = SelectExcerpts(chunks);
+        var topics = await _quizzes.GetCourseTopicsAsync(section.CourseId);
+
+        var system =
+            "You write multiple-choice practice quizzes for university students. Use ONLY the excerpts from the " +
+            "student's course material. Return only a JSON object with this exact shape: " +
+            "{\"title\": string, \"questions\": [{\"question\": string, \"options\": [four strings], " +
+            "\"correct\": index of the correct option from 0 to 3, \"explanation\": one or two sentences explaining " +
+            "the correct answer, \"source\": the number of the excerpt the question is based on, " +
+            "\"topic\": one of the listed course topics, or an empty string}]}. " +
+            $"Write exactly {questionCount} questions. Every question has exactly one correct answer and four different options. " +
+            "Vary the position of the correct answer. The quiz checks whether the student understood this section " +
+            "well enough to move on to the next one.";
+
+        var prompt = new StringBuilder();
+        prompt.Append("Course topics: ").Append(topics.Count == 0 ? "(none)" : string.Join(", ", topics.Select(x => x.Name))).Append("\n\n");
+        prompt.Append($"Section {section.Number} of the student's study roadmap: \"{section.Title}\"\n");
+        if (!string.IsNullOrWhiteSpace(section.LessonContent))
+        {
+            prompt.Append("Lesson of the section:\n").Append(section.LessonContent).Append("\n\n");
+        }
+        prompt.Append("Excerpts from the course materials:\n\n");
+        for (var i = 0; i < excerpts.Count; i++)
+        {
+            prompt.Append($"(source {i + 1} – {excerpts[i].Label})\n{excerpts[i].Content}\n\n");
+        }
+        prompt.Append($"Write {questionCount} questions.");
+
+        var sources = Enumerable.Range(1, excerpts.Count).ToHashSet();
+        var parsed = await AskForQuestionsAsync(studentId, system, prompt.ToString(), questionCount, sources, "source");
+
+        var quizId = await _roadmaps.CreateSectionQuizAsync(studentId, section.SectionId,
+            Shorten($"Section {section.Number} quiz – {section.Title}", 150));
+        try
+        {
+            for (var i = 0; i < parsed.Questions.Count; i++)
+            {
+                var question = parsed.Questions[i];
+                var topicId = topics.FirstOrDefault(x => string.Equals(x.Name, question.Topic, StringComparison.OrdinalIgnoreCase)).TopicId;
+                var source = question.Page is int n ? excerpts[n - 1] : null;
+                var questionId = await _quizzes.AddQuestionAsync(quizId, studentId, i + 1, question.Text, question.Explanation,
+                    topicId == 0 ? null : topicId, source?.PageNumber, source?.MaterialId);
+                for (var o = 0; o < 4; o++)
+                {
+                    await _quizzes.AddOptionAsync(questionId, Labels[o], question.Options[o], o == question.Correct);
+                }
+            }
+        }
+        catch
+        {
+            await _quizzes.DeleteAsync(studentId, quizId);
+            throw;
+        }
+        return quizId;
+    }
+
+    /// <summary>
+    /// Sends the request, logs the usage and checks the answer. <paramref name="referenceProperty"/> is the JSON
+    /// field that points to the source ("page" or "source"); only values in <paramref name="validReferences"/> are kept.
+    /// </summary>
+    private async Task<(string? Title, List<GeneratedQuestion> Questions)> AskForQuestionsAsync(int studentId, string system,
+        string prompt, int questionCount, HashSet<int> validReferences, string referenceProperty)
+    {
         AiClient.Answer answer;
         try
         {
-            answer = await _ai.AskAsync(system, prompt.ToString(), maxTokens: 300 + questionCount * 250, jsonOnly: true);
+            answer = await _ai.AskAsync(system, prompt, maxTokens: 300 + questionCount * 250, jsonOnly: true);
             await _assistant.LogUsageAsync(studentId, _ai.Model, answer.InputTokens, answer.OutputTokens, answer.LatencyMs,
                 succeeded: true, error: null, feature: "QuizGenerator");
         }
@@ -126,7 +224,7 @@ public class QuizGenerator
             throw;
         }
 
-        var parsed = Parse(answer.Text, pages);
+        var parsed = Parse(answer.Text, validReferences, referenceProperty);
         if (parsed == null || parsed.Value.Questions.Count < Math.Min(3, questionCount))
         {
             _logger.LogWarning("The AI returned an unusable quiz: {Text}", answer.Text.Length > 300 ? answer.Text[..300] : answer.Text);
@@ -134,8 +232,7 @@ public class QuizGenerator
                 "Unusable quiz JSON");
         }
 
-        var title = string.IsNullOrWhiteSpace(parsed.Value.Title) ? $"Quiz – {material.FileName}" : parsed.Value.Title;
-        return (Shorten(title, 150), parsed.Value.Questions.Take(questionCount).ToList());
+        return (parsed.Value.Title, parsed.Value.Questions.Take(questionCount).ToList());
     }
 
     /// <summary>Takes excerpts spread evenly over the material until the size limit is reached.</summary>
@@ -155,7 +252,7 @@ public class QuizGenerator
     }
 
     /// <summary>Reads and checks the AI's JSON. Invalid questions are skipped; null when nothing usable came back.</summary>
-    public static (string? Title, List<GeneratedQuestion> Questions)? Parse(string text, HashSet<int> pages)
+    public static (string? Title, List<GeneratedQuestion> Questions)? Parse(string text, HashSet<int> pages, string referenceProperty = "page")
     {
         // the JSON object may be surrounded by other text or a code block
         var start = text.IndexOf('{');
@@ -178,7 +275,7 @@ public class QuizGenerator
             var questions = new List<GeneratedQuestion>();
             foreach (var item in list.EnumerateArray())
             {
-                var question = ReadQuestion(item, pages);
+                var question = ReadQuestion(item, pages, referenceProperty);
                 if (question != null)
                 {
                     questions.Add(question);
@@ -192,7 +289,7 @@ public class QuizGenerator
         }
     }
 
-    private static GeneratedQuestion? ReadQuestion(JsonElement item, HashSet<int> pages)
+    private static GeneratedQuestion? ReadQuestion(JsonElement item, HashSet<int> pages, string referenceProperty)
     {
         if (item.ValueKind != JsonValueKind.Object
             || !item.TryGetProperty("question", out var q) || q.ValueKind != JsonValueKind.String
@@ -213,7 +310,7 @@ public class QuizGenerator
         }
 
         var explanation = item.TryGetProperty("explanation", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString()!.Trim() : null;
-        int? page = item.TryGetProperty("page", out var p) && p.TryGetInt32(out var pageNumber) && pages.Contains(pageNumber) ? pageNumber : null;
+        int? page = item.TryGetProperty(referenceProperty, out var p) && p.TryGetInt32(out var pageNumber) && pages.Contains(pageNumber) ? pageNumber : null;
         var topic = item.TryGetProperty("topic", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() : null;
 
         return new GeneratedQuestion(text, options, correct, explanation is { Length: > 0 } ? Shorten(explanation, 1000) : null, page, topic);

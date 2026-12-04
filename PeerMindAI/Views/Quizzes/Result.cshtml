@@ -1,10 +1,18 @@
 @model QuizResult
 @{
     ViewData["Title"] = "Quiz results";
-    ViewData["Nav"] = "quizzes";
+    var step = Model.Section;
+    ViewData["Nav"] = step == null ? "quizzes" : "roadmap";
     var correct = Model.Answers.Count(a => a.IsCorrect);
 }
-<a class="sm b row mb" style="color:var(--pri)" href="/quizzes">@Ui.Icon("left") Back to quizzes</a>
+@if (step == null)
+{
+    <a class="sm b row mb" style="color:var(--pri)" href="/quizzes">@Ui.Icon("left") Back to quizzes</a>
+}
+else
+{
+    <a class="sm b row mb" style="color:var(--pri)" href="/roadmap/@step.CourseId">@Ui.Icon("left") Back to the roadmap</a>
+}
 <div class="ph">
     <div><h1>Quiz results</h1><p>@Model.Title</p></div>
 </div>
@@ -13,6 +21,42 @@
     <div style="font-size:56px;font-weight:800;color:@(Model.Passed ? "var(--ok)" : "var(--bad)")">@Model.Score%</div>
     <h2>@(Model.Passed ? "You passed! 🎉" : "Not quite there yet")</h2>
     <p class="sub mt1">@correct of @Model.Answers.Count correct · pass mark is @Model.PassMark%</p>
+    @if (step != null)
+    {
+        @* AI roadmap: 75% unlocks the next section, otherwise the student repeats this one *@
+        <div class="alert @(Model.Passed ? "alert-ok" : "alert-info")" id="roadmap-outcome" style="margin:20px auto 0;max-width:560px;text-align:left">
+            @if (Model.Passed && step.NextSectionId != null)
+            {
+                <b>Section @step.Number passed – section @(step.Number + 1) is now unlocked.</b>
+            }
+            else if (Model.Passed)
+            {
+                <b>You passed the last section and completed the roadmap! 🎉</b>
+            }
+            else
+            {
+                <b>Section @step.Number is not passed yet.</b>
+                <div>You need @Model.PassMark% to unlock the next section. Review the lesson and take the section quiz again.</div>
+            }
+        </div>
+        <div class="row wrap" style="justify-content:center;margin-top:20px">
+            @if (Model.Passed && step.NextSectionId != null)
+            {
+                <a class="btn btn-pri" href="/roadmap/sections/@step.NextSectionId">Continue to section @(step.Number + 1) @Ui.Icon("arrow")</a>
+            }
+            else if (!Model.Passed)
+            {
+                <a class="btn btn-pri" href="/roadmap/sections/@step.SectionId">Review the lesson</a>
+                <form method="post" action="/quizzes/@Model.QuizId/start">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sec">Retry the same questions</button>
+                </form>
+            }
+            <a class="btn btn-sec" href="/roadmap/@step.CourseId">Back to the roadmap</a>
+        </div>
+    }
+    else
+    {
     <div class="row wrap" style="justify-content:center;margin-top:20px">
         <form method="post" action="/quizzes/@Model.QuizId/start">
             @Html.AntiForgeryToken()
@@ -20,6 +64,7 @@
         </form>
         <a class="btn btn-sec" href="/quizzes">All quizzes</a>
     </div>
+    }
 </div>
 
 @if (Model.Recommendations.Count > 0)

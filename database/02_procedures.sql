@@ -1393,7 +1393,11 @@ BEGIN
 
     INSERT INTO notifications (user_id, type, title, body, link_url)
     VALUES (p_student_id, 'Quiz', IF(v_passed = 1, 'Quiz passed', 'Quiz result'),
-            CONCAT('You scored ', v_score, '%.'), CONCAT('/quiz-results/', p_attempt_id));
+            CONCAT('You scored ', v_score, '%.',
+                   CASE WHEN v_section_id IS NULL THEN ''
+                        WHEN v_passed = 1 THEN ' The next roadmap section is unlocked.'
+                        ELSE CONCAT(' You need ', v_pass_mark, '% to unlock the next roadmap section.') END),
+            CONCAT('/quizzes/results/', p_attempt_id));
   COMMIT;
 
   CALL sp_quiz_get_result(p_attempt_id, p_student_id);
@@ -1419,14 +1423,27 @@ BEGIN
 END$$
 
 DROP PROCEDURE IF EXISTS sp_quiz_add_question$$
+-- p_material_id: the material the question comes from; NULL = the quiz's own material.
+-- (Roadmap section quizzes use several materials, so they pass it for every question.)
 CREATE PROCEDURE sp_quiz_add_question(
   IN p_quiz_id INT, IN p_student_id INT, IN p_question_number INT, IN p_question_text VARCHAR(1000),
-  IN p_explanation VARCHAR(1000), IN p_topic_id INT, IN p_source_page INT, OUT p_new_question_id INT)
+  IN p_explanation VARCHAR(1000), IN p_topic_id INT, IN p_material_id INT, IN p_source_page INT,
+  OUT p_new_question_id INT)
 BEGIN
+  DECLARE v_found TINYINT DEFAULT 0;
+  DECLARE v_course_id INT;
   DECLARE v_material_id INT DEFAULT NULL;
-  SELECT material_id INTO v_material_id FROM quizzes WHERE quiz_id = p_quiz_id AND student_id = p_student_id;
-  IF v_material_id IS NULL THEN
+  SELECT 1, course_id, material_id INTO v_found, v_course_id, v_material_id
+  FROM quizzes WHERE quiz_id = p_quiz_id AND student_id = p_student_id;
+  IF v_found = 0 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Quiz not found.';
+  END IF;
+  IF p_material_id IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM course_materials WHERE material_id = p_material_id
+                   AND uploaded_by = p_student_id AND course_id = v_course_id) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The source material does not belong to this quiz.';
+    END IF;
+    SET v_material_id = p_material_id;
   END IF;
 
   INSERT INTO quiz_questions (quiz_id, question_number, question_text, explanation, topic_id, source_material_id, source_page)
@@ -1449,7 +1466,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM quizzes WHERE quiz_id = p_quiz_id AND student_id = p_student_id) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Quiz not found.';
   END IF;
-  IF EXISTS (SELECT 1 FROM quizzes WHERE quiz_id = p_quiz_id AND section_id IS NOT NULL) THEN
+  -- a roadmap section quiz that was taken is part of the roadmap history
+  IF EXISTS (SELECT 1 FROM quizzes q WHERE q.quiz_id = p_quiz_id AND q.section_id IS NOT NULL
+             AND EXISTS (SELECT 1 FROM quiz_attempts a WHERE a.quiz_id = q.quiz_id)) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Roadmap section quizzes cannot be deleted.';
   END IF;
 
@@ -1659,6 +1678,218 @@ BEGIN
     INSERT INTO audit_logs (admin_id, action, target_table, target_id, details)
     VALUES (p_admin_id, CONCAT('Report decided: ', p_decision), 'reports', p_report_id, p_note);
   COMMIT;
+END$$
+
+-- =====================================================================
+-- AI ROADMAP (student dashboard, Project #2 design)
+-- The AI splits the student's materials of one course into ordered
+-- sections. Each section ends with a quiz; 75% or more unlocks the next
+-- section, a lower score keeps the student on the same section
+-- (see the "roadmap progress" part of sp_quiz_submit).
+-- Flow: sp_roadmap_create -> sp_roadmap_add_section / sp_roadmap_add_reference
+--       -> sp_section_quiz_create -> sp_quiz_start / sp_quiz_answer / sp_quiz_submit
+-- =====================================================================
+DROP PROCEDURE IF EXISTS sp_roadmap_create$$
+CREATE PROCEDURE sp_roadmap_create(IN p_student_id INT, IN p_course_id INT, OUT p_new_roadmap_id INT)
+BEGIN
+  DECLARE v_enrollment_id INT DEFAULT NULL;
+
+  IF NOT EXISTS (SELECT 1 FROM courses WHERE course_id = p_course_id AND is_active = 1) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Please choose an existing course.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM course_materials WHERE uploaded_by = p_student_id AND course_id = p_course_id
+                 AND processing_status = 'Processed' AND use_as_ai_source = 1) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Upload at least one material for this course first.';
+  END IF;
+
+  -- the roadmap belongs to the student's enrollment in the course (created if needed)
+  IF NOT EXISTS (SELECT 1 FROM enrollments WHERE student_id = p_student_id AND course_id = p_course_id) THEN
+    INSERT INTO enrollments (student_id, course_id) VALUES (p_student_id, p_course_id);
+  END IF;
+  SELECT enrollment_id INTO v_enrollment_id FROM enrollments WHERE student_id = p_student_id AND course_id = p_course_id;
+
+  IF EXISTS (SELECT 1 FROM roadmaps WHERE enrollment_id = v_enrollment_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You already have a roadmap for this course.';
+  END IF;
+
+  INSERT INTO roadmaps (enrollment_id) VALUES (v_enrollment_id);
+  SET p_new_roadmap_id = LAST_INSERT_ID();
+  UPDATE enrollments SET progress_percent = 0 WHERE enrollment_id = v_enrollment_id;
+END$$
+
+-- One section of a new roadmap. Section 1 starts as Current, the others are Locked.
+DROP PROCEDURE IF EXISTS sp_roadmap_add_section$$
+CREATE PROCEDURE sp_roadmap_add_section(
+  IN p_roadmap_id INT, IN p_student_id INT, IN p_section_number INT, IN p_title VARCHAR(150),
+  IN p_lesson_content TEXT, IN p_estimated_minutes INT, IN p_topic_id INT, OUT p_new_section_id INT)
+BEGIN
+  DECLARE v_course_id INT DEFAULT NULL;
+
+  SELECT e.course_id INTO v_course_id
+  FROM roadmaps r JOIN enrollments e ON e.enrollment_id = r.enrollment_id
+  WHERE r.roadmap_id = p_roadmap_id AND e.student_id = p_student_id;
+  IF v_course_id IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Roadmap not found.';
+  END IF;
+
+  INSERT INTO roadmap_sections (roadmap_id, section_number, title, lesson_content, estimated_minutes, topic_id, status)
+  VALUES (p_roadmap_id, p_section_number, p_title, p_lesson_content, p_estimated_minutes,
+          (SELECT topic_id FROM topics WHERE topic_id = p_topic_id AND course_id = v_course_id),
+          IF(p_section_number = 1, 'Current', 'Locked'));
+  SET p_new_section_id = LAST_INSERT_ID();
+END$$
+
+-- A material page a section's lesson was built from
+DROP PROCEDURE IF EXISTS sp_roadmap_add_reference$$
+CREATE PROCEDURE sp_roadmap_add_reference(IN p_section_id INT, IN p_student_id INT, IN p_material_id INT, IN p_page_number INT)
+BEGIN
+  IF NOT EXISTS (SELECT 1
+                 FROM roadmap_sections s
+                 JOIN roadmaps r         ON r.roadmap_id = s.roadmap_id
+                 JOIN enrollments e      ON e.enrollment_id = r.enrollment_id
+                 JOIN course_materials m ON m.course_id = e.course_id AND m.uploaded_by = e.student_id
+                 WHERE s.section_id = p_section_id AND e.student_id = p_student_id AND m.material_id = p_material_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This material does not belong to the roadmap.';
+  END IF;
+
+  INSERT INTO section_references (section_id, material_id, page_number)
+  VALUES (p_section_id, p_material_id, IFNULL(p_page_number, 0))
+  ON DUPLICATE KEY UPDATE page_number = page_number;
+END$$
+
+-- DELETE: the student rebuilds a roadmap. Its section quizzes (with their attempts)
+-- are removed too and the course progress starts again from 0.
+DROP PROCEDURE IF EXISTS sp_roadmap_delete$$
+CREATE PROCEDURE sp_roadmap_delete(IN p_student_id INT, IN p_roadmap_id INT)
+BEGIN
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+  IF NOT EXISTS (SELECT 1 FROM roadmaps r JOIN enrollments e ON e.enrollment_id = r.enrollment_id
+                 WHERE r.roadmap_id = p_roadmap_id AND e.student_id = p_student_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Roadmap not found.';
+  END IF;
+
+  START TRANSACTION;
+    DELETE rec FROM study_recommendations rec
+      JOIN quiz_attempts a     ON a.attempt_id = rec.attempt_id
+      JOIN quizzes q           ON q.quiz_id = a.quiz_id
+      JOIN roadmap_sections s  ON s.section_id = q.section_id
+     WHERE s.roadmap_id = p_roadmap_id;
+    DELETE q FROM quizzes q JOIN roadmap_sections s ON s.section_id = q.section_id WHERE s.roadmap_id = p_roadmap_id;
+    UPDATE enrollments e JOIN roadmaps r ON r.enrollment_id = e.enrollment_id
+       SET e.progress_percent = 0 WHERE r.roadmap_id = p_roadmap_id;
+    DELETE FROM roadmaps WHERE roadmap_id = p_roadmap_id;   -- sections and references cascade
+  COMMIT;
+END$$
+
+-- READ: the student's roadmaps for the dashboard and the roadmap page
+DROP PROCEDURE IF EXISTS sp_roadmap_list_for_student$$
+CREATE PROCEDURE sp_roadmap_list_for_student(IN p_student_id INT)
+BEGIN
+  SELECT r.roadmap_id, c.course_id, c.code AS course_code, c.name AS course_name, e.progress_percent, r.generated_at,
+         COUNT(s.section_id)                 AS section_count,
+         IFNULL(SUM(s.status = 'Passed'), 0) AS passed_count,
+         (SELECT s2.title FROM roadmap_sections s2
+           WHERE s2.roadmap_id = r.roadmap_id AND s2.status = 'Current'
+           ORDER BY s2.section_number LIMIT 1) AS current_title
+  FROM roadmaps r
+  JOIN enrollments e           ON e.enrollment_id = r.enrollment_id
+  JOIN courses c               ON c.course_id = e.course_id
+  LEFT JOIN roadmap_sections s ON s.roadmap_id = r.roadmap_id
+  WHERE e.student_id = p_student_id
+  GROUP BY r.roadmap_id, c.course_id, c.code, c.name, e.progress_percent, r.generated_at
+  ORDER BY c.code;
+END$$
+
+-- READ: one roadmap with its sections (result 1: roadmap, result 2: sections)
+DROP PROCEDURE IF EXISTS sp_roadmap_get$$
+CREATE PROCEDURE sp_roadmap_get(IN p_student_id INT, IN p_course_id INT)
+BEGIN
+  DECLARE v_roadmap_id INT DEFAULT NULL;
+  SELECT r.roadmap_id INTO v_roadmap_id
+  FROM roadmaps r JOIN enrollments e ON e.enrollment_id = r.enrollment_id
+  WHERE e.student_id = p_student_id AND e.course_id = p_course_id;
+
+  SELECT r.roadmap_id, c.course_id, c.code AS course_code, c.name AS course_name, e.progress_percent, r.generated_at
+  FROM roadmaps r
+  JOIN enrollments e ON e.enrollment_id = r.enrollment_id
+  JOIN courses c     ON c.course_id = e.course_id
+  WHERE r.roadmap_id = v_roadmap_id;
+
+  SELECT s.section_id, s.section_number, s.title, s.estimated_minutes, s.status, s.best_score, t.name AS topic_name,
+         (SELECT COUNT(*) FROM quizzes q JOIN quiz_attempts a ON a.quiz_id = q.quiz_id
+           WHERE q.section_id = s.section_id AND a.submitted_at IS NOT NULL) AS attempts
+  FROM roadmap_sections s
+  LEFT JOIN topics t ON t.topic_id = s.topic_id
+  WHERE s.roadmap_id = v_roadmap_id
+  ORDER BY s.section_number;
+END$$
+
+-- READ: one section (result 1: section, result 2: page references, result 3: its quizzes).
+-- The lesson of a Locked section is not returned.
+DROP PROCEDURE IF EXISTS sp_roadmap_get_section$$
+CREATE PROCEDURE sp_roadmap_get_section(IN p_student_id INT, IN p_section_id INT)
+BEGIN
+  SELECT s.section_id, s.roadmap_id, s.section_number, s.title, s.estimated_minutes, s.status, s.best_score,
+         IF(s.status = 'Locked', NULL, s.lesson_content) AS lesson_content,
+         t.name AS topic_name, c.course_id, c.name AS course_name,
+         (SELECT COUNT(*) FROM roadmap_sections x WHERE x.roadmap_id = s.roadmap_id) AS section_count,
+         (SELECT x.section_id FROM roadmap_sections x
+           WHERE x.roadmap_id = s.roadmap_id AND x.section_number = s.section_number + 1) AS next_section_id,
+         (SELECT IFNULL(CAST(fn_setting('QuizPassingThresholdPercent') AS UNSIGNED), 75)) AS pass_mark_percent
+  FROM roadmap_sections s
+  JOIN roadmaps r    ON r.roadmap_id = s.roadmap_id
+  JOIN enrollments e ON e.enrollment_id = r.enrollment_id
+  JOIN courses c     ON c.course_id = e.course_id
+  LEFT JOIN topics t ON t.topic_id = s.topic_id
+  WHERE s.section_id = p_section_id AND e.student_id = p_student_id;
+
+  SELECT m.file_name, sr.page_number
+  FROM section_references sr
+  JOIN course_materials m ON m.material_id = sr.material_id
+  JOIN roadmap_sections s ON s.section_id = sr.section_id
+  JOIN roadmaps r         ON r.roadmap_id = s.roadmap_id
+  JOIN enrollments e      ON e.enrollment_id = r.enrollment_id
+  WHERE sr.section_id = p_section_id AND e.student_id = p_student_id AND s.status <> 'Locked'
+  ORDER BY m.file_name, sr.page_number;
+
+  SELECT q.quiz_id, q.title, q.created_at,
+         (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.quiz_id) AS question_count,
+         (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id = q.quiz_id AND a.submitted_at IS NOT NULL) AS attempts,
+         (SELECT MAX(a.score_percent) FROM quiz_attempts a WHERE a.quiz_id = q.quiz_id AND a.submitted_at IS NOT NULL) AS best_score,
+         (SELECT a.attempt_id FROM quiz_attempts a WHERE a.quiz_id = q.quiz_id AND a.submitted_at IS NOT NULL
+           ORDER BY a.submitted_at DESC, a.attempt_id DESC LIMIT 1) AS last_attempt_id
+  FROM quizzes q
+  WHERE q.section_id = p_section_id AND q.student_id = p_student_id
+  ORDER BY q.created_at DESC, q.quiz_id DESC;
+END$$
+
+-- CREATE: the quiz at the end of a section. Only the Current or a Passed section
+-- can be tested; a Locked section is refused here (not only hidden in the page).
+DROP PROCEDURE IF EXISTS sp_section_quiz_create$$
+CREATE PROCEDURE sp_section_quiz_create(IN p_student_id INT, IN p_section_id INT, IN p_title VARCHAR(150), OUT p_new_quiz_id INT)
+BEGIN
+  DECLARE v_course_id INT DEFAULT NULL;
+  DECLARE v_status VARCHAR(10);
+  DECLARE v_pass_mark TINYINT DEFAULT IFNULL(CAST(fn_setting('QuizPassingThresholdPercent') AS UNSIGNED), 75);
+
+  SELECT e.course_id, s.status INTO v_course_id, v_status
+  FROM roadmap_sections s
+  JOIN roadmaps r    ON r.roadmap_id = s.roadmap_id
+  JOIN enrollments e ON e.enrollment_id = r.enrollment_id
+  WHERE s.section_id = p_section_id AND e.student_id = p_student_id;
+
+  IF v_course_id IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Section not found.';
+  END IF;
+  IF v_status = 'Locked' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This section is locked. Pass the quiz of the previous section first.';
+  END IF;
+
+  INSERT INTO quizzes (student_id, course_id, section_id, material_id, title, pass_mark_percent, generated_by_ai)
+  VALUES (p_student_id, v_course_id, p_section_id,
+          (SELECT MIN(material_id) FROM section_references WHERE section_id = p_section_id),
+          p_title, v_pass_mark, 1);
+  SET p_new_quiz_id = LAST_INSERT_ID();
 END$$
 
 -- =====================================================================

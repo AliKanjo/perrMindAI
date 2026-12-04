@@ -36,6 +36,8 @@ builder.Services.AddScoped<StudyAssistant>();
 builder.Services.AddSingleton<QuizRepository>();
 builder.Services.AddSingleton<AiUsageRepository>();
 builder.Services.AddScoped<QuizGenerator>();
+builder.Services.AddSingleton<RoadmapRepository>();
+builder.Services.AddScoped<RoadmapGenerator>();
 
 // AI features: HttpClient for the AI provider, Anthropic (Claude) or Groq (settings in the "AI" section)
 builder.Services.AddHttpClient<AiClient>();

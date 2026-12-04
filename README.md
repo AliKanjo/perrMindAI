@@ -18,7 +18,7 @@ What each member implemented is described in [CONTRIBUTIONS.md](CONTRIBUTIONS.md
 
 University students often need help that matches their own courses. PeerMind AI combines two kinds of help:
 
-- an **AI study assistant** that answers questions from the student's own course materials and shows the pages it used, and writes **practice quizzes** from them with study recommendations, and
+- an **AI study assistant** that answers questions from the student's own course materials and shows the pages it used, writes **practice quizzes** from them with study recommendations, and builds an **AI roadmap** that leads the student through a course section by section, and
 - **peer tutoring** with students who did well in the course and were verified by an administrator.
 
 There are three roles (Student, Tutor, Admin). Each role sees its own menu, and the server checks the role on every request.
@@ -39,6 +39,16 @@ Each student's files and chats are private. A notice under every answer says tha
 1. Under *Practice quizzes* the student picks one of their materials and the number of questions. The AI writes multiple-choice questions from it, and the server checks every question (four different options, exactly one correct answer, a real page number) before storing the quiz.
 2. The student answers the questions and submits. The result shows the score, whether the pass mark (75%) was reached, the correct answers with explanations and the page each question came from.
 3. Based on the missed questions the student gets recommendations: review a topic or particular pages, retry the quiz, or find a tutor for the course. They also appear on the dashboard and can be dismissed. Quizzes can be retried and deleted.
+
+### AI roadmap (student dashboard)
+
+1. The student clicks *AI roadmap* on the dashboard (or in the menu) and chooses a course they uploaded materials for. The AI splits the materials into 3–8 sections in a sensible learning order. Every section has a short lesson, an estimated study time and the pages it was built from; the server checks every section before storing it.
+2. Section 1 starts as **Current**, all other sections are **Locked**. A locked section shows no lesson, and the server (including the stored procedure) refuses to make a quiz for it.
+3. At the end of a section the student takes the **section quiz**: 5 new multiple-choice questions written from that section's pages.
+4. With **75% or more** the section becomes **Passed** and the next one is unlocked. With less, the student stays on the same section, reviews the lesson and takes the quiz again (new questions, or the same ones) until they pass. Passing the last section completes the roadmap.
+5. The progress (passed sections in %) is shown on the roadmap and on the dashboard. *Rebuild* creates the roadmap again from the current materials.
+
+The unlocking happens in the database, in `sp_quiz_submit`, in the same transaction that scores the quiz.
 
 ### Workflow 1 – Find and book a tutor
 
@@ -197,7 +207,7 @@ With Anthropic (Claude):
 
 The default models are `openai/gpt-oss-120b` for Groq and `claude-haiku-5-5` for Anthropic. To use another model, add `"Model": "..."` to the `AI` section; providers retire models over time, so check the provider's model list if a model stops working.
 
-Without a key, everything else works: the AI pages explain that the AI is not configured, and materials can still be uploaded. A student can ask at most 30 questions and generate at most 10 quizzes per hour. Paid providers charge a small amount per request.
+Without a key, everything else works: the AI pages explain that the AI is not configured, and materials can still be uploaded. A student can ask at most 30 questions, generate at most 10 quizzes and create at most 5 roadmaps per hour. Creating a roadmap can take up to half a minute; the AI requests time out after 60 seconds (`AI__TimeoutSeconds`). Paid providers charge a small amount per request.
 
 Never put the key in `appsettings.json`, and do not include `.env` or `appsettings.Local.json` in a ZIP you share.
 
@@ -223,11 +233,11 @@ All demo accounts use the password `Demo@12345`. The log-in page has buttons tha
 | Tutor | `elif.demir@university.edu` |
 | Admin | `dana@peermind.ai` |
 
-These are sample accounts from `03_seed_data.sql`; there are no real passwords or secrets in this repository. The demo data also contains 20 users, 6 approved tutors, 7 courses, bookings in every state, reviews, pending tutor applications, open reports, and four processed Data Structures materials with an AI chat for Aylin.
+These are sample accounts from `03_seed_data.sql`; there are no real passwords or secrets in this repository. The demo data also contains 20 users, 6 approved tutors, 7 courses, bookings in every state, reviews, pending tutor applications, open reports, and four processed Data Structures materials with an AI chat and an AI roadmap (sections 1–2 passed, 3 current, 4–5 locked) for Aylin.
 
 ### Suggested demonstration
 
-1. **Student (Aylin)** – open the *AI assistant* and ask "Explain LIFO vs FIFO"; upload a PDF under *My materials* and ask about it; generate a quiz under *Practice quizzes*, take it and look at the recommendations.
+1. **Student (Aylin)** – open the *AI assistant* and ask "Explain LIFO vs FIFO"; upload a PDF under *My materials* and ask about it; generate a quiz under *Practice quizzes*, take it and look at the recommendations; click *AI roadmap* on the dashboard, open section 3 of Data Structures, take the section quiz and see section 4 unlock with 75% or more.
 2. **Student** – search for a tutor, open *Elif Demir* and book a free slot; review the completed session with Mei Tanaka under *My bookings*.
 3. **Tutor (Elif)** – open *Booking requests*, accept the new request and mark yesterday's session as completed; on *Tutor profile* see the courses she teaches.
 4. **Register** a new account with an e-mail such as `you@isikun.edu.tr` (a Gmail address is rejected), verify it and submit a tutor application with any PDF.
@@ -247,13 +257,12 @@ These are sample accounts from `03_seed_data.sql`; there are no real passwords o
 
 ## Testing
 
-The test report ([docs/TEST_REPORT.pdf](docs/TEST_REPORT.pdf), source [docs/TEST_REPORT.md](docs/TEST_REPORT.md)) contains 53 test cases covering normal operation, invalid input, exceptional situations, security, speed and browser support. 151 automated browser checks back it, run in both Chromium and Microsoft Edge, plus a speed test (95% of page requests must finish within 2 seconds; measured: 95% within 25 ms). [tests/browser/README.md](tests/browser/README.md) explains how to run them.
+The test report ([docs/TEST_REPORT.pdf](docs/TEST_REPORT.pdf), source [docs/TEST_REPORT.md](docs/TEST_REPORT.md)) contains 61 test cases covering normal operation, invalid input, exceptional situations, security, speed and browser support. 193 automated browser checks back it, run in both Chromium and Microsoft Edge, plus a speed test (95% of page requests must finish within 2 seconds; measured: 95% within 25 ms). [tests/browser/README.md](tests/browser/README.md) explains how to run them.
 
 ## Notes
 
 - **E-mails are simulated.** The project has no mail server. After registration, the verification page is shown directly. Password-reset e-mails are written to the terminal where the application runs; copy the link from there.
 - **Payments and video calls** are out of scope, as stated in the proposal. Prices are shown for information only.
 - **Database technology:** the proposal planned SQL Server with Entity Framework Core; the application uses MariaDB/MySQL with SQL stored procedures instead, which is what the course covers and what XAMPP provides.
-- **AI roadmaps** (the section-by-section learning path of the Project #2 prototype) are not part of this version; they go beyond the functional requirements of the proposal.
 - The seeded materials and transcripts are sample records whose text is in the database but whose files are not; files uploaded through the application are stored in `PeerMindAI/App_Data/uploads`.
 - Data is stored in MariaDB/MySQL, so it is kept when the application or the database server is restarted.

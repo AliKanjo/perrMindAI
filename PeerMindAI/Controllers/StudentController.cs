@@ -13,9 +13,12 @@ public class StudentController : BaseController
     private readonly BookingRepository _bookings;
     private readonly ApplicationRepository _applications;
     private readonly QuizRepository _quizzes;
+    private readonly RoadmapRepository _roadmaps;
 
-    public StudentController(BookingRepository bookings, ApplicationRepository applications, QuizRepository quizzes)
+    public StudentController(BookingRepository bookings, ApplicationRepository applications, QuizRepository quizzes,
+        RoadmapRepository roadmaps)
     {
+        _roadmaps = roadmaps;
         _bookings = bookings;
         _applications = applications;
         _quizzes = quizzes;
@@ -34,7 +37,8 @@ public class StudentController : BaseController
             CompletedSessions = bookings.Count(b => b.Status == BookingStatus.Completed),
             PendingRequests = bookings.Count(b => b.Status == BookingStatus.Pending),
             Application = await _applications.GetLatestForApplicantAsync(CurrentUserId),
-            Recommendations = await _quizzes.GetOpenRecommendationsAsync(CurrentUserId)
+            Recommendations = await _quizzes.GetOpenRecommendationsAsync(CurrentUserId),
+            Roadmaps = await _roadmaps.ListForStudentAsync(CurrentUserId)
         };
         return View(dashboard);
     }

@@ -73,6 +73,8 @@ public class QuizResult
     public bool Passed { get; set; }
     public int PassMark { get; set; }
     public int CourseId { get; set; }
+    /// <summary>Set when the quiz is the quiz of an AI roadmap section.</summary>
+    public SectionResultInfo? Section { get; set; }
     public List<AnswerReview> Answers { get; set; } = new();
     public List<StudyRecommendation> Recommendations { get; set; } = new();
 }

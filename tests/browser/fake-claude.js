@@ -9,6 +9,8 @@ let calls = 0;
 function quizJson(prompt, system) {
     const count = Number((system.match(/Write exactly (\d+) questions/) || [])[1] || 5);
     const pages = [...prompt.matchAll(/\(page (\d+)\)/g)].map(m => Number(m[1]));
+    // roadmap section quizzes number their excerpts: "(source 1 – file, p.3)"
+    const sources = [...prompt.matchAll(/\(source (\d+) /g)].map(m => Number(m[1]));
     const topics = ((prompt.match(/Course topics: (.*)/) || [])[1] || '').split(', ').filter(t => t && t !== '(none)');
     const questions = [];
     for (let i = 0; i < count; i++) {
@@ -18,6 +20,7 @@ function quizJson(prompt, system) {
             correct: i % 4,
             explanation: `Statement ${'ABCD'[i % 4]}${i} is what the material says.`,
             page: pages[i % Math.max(1, pages.length)] || 1,
+            ...(sources.length ? { source: sources[i % sources.length] } : {}),
             topic: topics.length ? topics[i % topics.length] : ''
         });
     }
@@ -26,7 +29,30 @@ function quizJson(prompt, system) {
     return JSON.stringify({ title: 'Practice quiz', questions });
 }
 
+// AI roadmap: one section per two excerpts (at most 4), each with a lesson and its excerpt numbers
+function roadmapJson(prompt) {
+    const excerpts = [...prompt.matchAll(/^\[(\d+)\] \(/gm)].map(m => Number(m[1]));
+    const topics = ((prompt.match(/Course topics: (.*)/) || [])[1] || '').split(', ').filter(t => t && t !== '(none)');
+    const count = Math.max(1, Math.min(4, Math.ceil(excerpts.length / 2)));
+    const sections = [];
+    for (let i = 0; i < count; i++) {
+        sections.push({
+            title: `Part ${i + 1} of the material`,
+            lesson: `This section explains the ideas of part ${i + 1} in plain language.\n\n- Key point one of part ${i + 1}\n- Key point two of part ${i + 1}`,
+            minutes: 15 + i * 5,
+            topic: topics.length ? topics[i % topics.length] : '',
+            sources: excerpts.filter((_, n) => n % count === i).concat([999])   // 999 is not a real excerpt: must be skipped
+        });
+    }
+    sections.push({ title: 'x', lesson: 'too short' });   // invalid section: must be skipped
+    return JSON.stringify({ sections });
+}
+
 function answerFor(system, prompt) {
+    if (system.includes('study roadmaps')) {
+        if (prompt.includes('broken-material')) return 'Sorry, here is no JSON at all.';
+        return roadmapJson(prompt);
+    }
     if (system.includes('multiple-choice practice quizzes')) {
         if (prompt.includes('broken-material')) return 'Sorry, here is no JSON at all.';
         return quizJson(prompt, system);

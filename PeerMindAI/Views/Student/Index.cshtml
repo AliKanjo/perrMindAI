@@ -5,7 +5,10 @@
 }
 <div class="ph">
     <div><h1>Welcome, @Model.FirstName 👋</h1><p>Here is your tutoring overview.</p></div>
-    <div class="row wrap"><a class="btn btn-pri" href="/tutors">@Ui.Icon("search") Find a tutor</a></div>
+    <div class="row wrap">
+        <a class="btn btn-sec" href="/roadmap" id="roadmap-button">@Ui.Icon("spark") AI roadmap</a>
+        <a class="btn btn-pri" href="/tutors">@Ui.Icon("search") Find a tutor</a>
+    </div>
 </div>
 
 <div class="g4">
@@ -16,6 +19,27 @@
 </div>
 
 <div class="g21 mt">
+    <div class="col">
+    <div class="card" id="roadmaps">
+        <div class="rowb mb"><h3>AI roadmap</h3><a class="sm b" style="color:var(--pri)" href="/roadmap">All roadmaps</a></div>
+        @if (Model.Roadmaps.Count == 0)
+        {
+            <p class="sm sub">Let the AI split your course materials into sections with a quiz at the end of each. Score 75% to move on.</p>
+            <a class="btn btn-pri btn-sm" style="margin-top:12px" href="/roadmap">@Ui.Icon("spark") Create a roadmap</a>
+        }
+        @foreach (var roadmap in Model.Roadmaps)
+        {
+            <a class="li" href="/roadmap/@roadmap.CourseId">
+                <span class="ico @(roadmap.IsCompleted ? "ok" : "")">@Ui.Icon(roadmap.IsCompleted ? "check" : "spark", 18)</span>
+                <div class="grow">
+                    <div class="rowb"><span class="b sm">@roadmap.CourseName</span><span class="b sm">@roadmap.ProgressPercent%</span></div>
+                    <div class="pg" style="margin:6px 0"><i style="width:@(roadmap.ProgressPercent)%"></i></div>
+                    <div class="xs sub">@(roadmap.CurrentTitle == null ? "Completed" : $"Section {roadmap.PassedCount + 1} of {roadmap.SectionCount}: {roadmap.CurrentTitle}")</div>
+                </div>
+                @Ui.Icon("arrow")
+            </a>
+        }
+    </div>
     <div class="card">
         <div class="rowb mb"><h3>Upcoming sessions</h3><a class="sm b" style="color:var(--pri)" href="/bookings">All bookings</a></div>
         @if (Model.Upcoming.Count == 0)
@@ -39,6 +63,7 @@
                 @Ui.Icon("arrow")
             </a>
         }
+    </div>
     </div>
 
     <div class="col">
@@ -92,7 +117,7 @@
 
         <div class="card">
             <h3>AI study assistant</h3>
-            <p class="sm sub mb">Upload your lecture PDFs, ask questions and generate practice quizzes from them.</p>
+            <p class="sm sub mb">Upload your lecture PDFs, ask questions, follow an AI roadmap and generate practice quizzes from them.</p>
             <div class="row wrap">
                 <a class="btn btn-pri btn-sm" href="/assistant">@Ui.Icon("bot") Ask a question</a>
                 <a class="btn btn-sec btn-sm" href="/quizzes">@Ui.Icon("check") Practice quiz</a>

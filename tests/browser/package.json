@@ -6,7 +6,9 @@
     "fake-ai": "node fake-claude.js",
     "test:workflows": "node workflows.test.js",
     "test:moderation": "node moderation.test.js",
-    "test:project4": "node project4.test.js"
+    "test:project4": "node project4.test.js",
+    "test:final": "node final.test.js",
+    "test:roadmap": "node roadmap.test.js"
   },
   "devDependencies": {
     "playwright": "^1.49.0"

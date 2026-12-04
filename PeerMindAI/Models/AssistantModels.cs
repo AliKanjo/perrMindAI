@@ -40,6 +40,7 @@ public class MaterialsPage
 public class SourceChunk
 {
     public int ChunkId { get; set; }
+    public int MaterialId { get; set; }
     public string FileName { get; set; } = "";
     public int? PageNumber { get; set; }
     public string Content { get; set; } = "";

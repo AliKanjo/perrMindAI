@@ -1,0 +1,141 @@
+@model SectionPage
+@{
+    ViewData["Title"] = $"Section {Model.Number} – {Model.Title}";
+    ViewData["Nav"] = "roadmap";
+    var canGenerate = Model.AiConfigured && Model.AiAllowed && !Model.IsLocked;
+
+    // the lesson is plain text: paragraphs separated by blank lines, key points as lines starting with "- "
+    var blocks = (Model.LessonContent ?? "").Replace("\r", "").Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+}
+<div style="max-width:860px;margin:0 auto">
+    <a class="sm b row mb" style="color:var(--pri)" href="/roadmap/@Model.CourseId">@Ui.Icon("left") Back to the roadmap</a>
+    <div class="ph">
+        <div>
+            <div class="xs sub">@Model.CourseName · Section @Model.Number of @Model.SectionCount@(Model.EstimatedMinutes == null ? "" : $" · about {Model.EstimatedMinutes} min")</div>
+            <h1>@Model.Title</h1>
+        </div>
+        @switch (Model.Status)
+        {
+            case SectionStatus.Passed:
+                @Ui.Badge($"Passed · best {Model.BestScore}%", "ok")
+                break;
+            case SectionStatus.Current:
+                @Ui.Badge(Model.BestScore == null ? "Current section" : $"Current · best {Model.BestScore}%", "pri")
+                break;
+            default:
+                @Ui.Badge("Locked", "gray")
+                break;
+        }
+    </div>
+
+    @if (Model.IsLocked)
+    {
+        <div class="card">
+            <div class="empty">
+                <span class="ico">@Ui.Icon("lock", 20)</span>
+                <h3>This section is locked</h3>
+                <p class="sm">Pass the quiz of section @(Model.Number - 1) with at least @Model.PassMark% to unlock it.</p>
+                <a class="btn btn-pri btn-sm" style="margin-top:14px" href="/roadmap/@Model.CourseId">Back to the roadmap</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card" id="lesson">
+            <h3>Lesson</h3>
+            @foreach (var block in blocks)
+            {
+                var lines = block.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).ToList();
+                var bullets = lines.Where(l => l.StartsWith("- ") || l.StartsWith("• ")).ToList();
+                var text = lines.Where(l => !bullets.Contains(l)).ToList();
+                @if (text.Count > 0)
+                {
+                    <p style="margin:10px 0;line-height:1.65">@string.Join(" ", text)</p>
+                }
+                @if (bullets.Count > 0)
+                {
+                    <ul style="margin:6px 0 10px 20px;line-height:1.65">
+                        @foreach (var bullet in bullets)
+                        {
+                            <li>@bullet[2..]</li>
+                        }
+                    </ul>
+                }
+            }
+            @if (Model.References.Count > 0)
+            {
+                <div class="sources" style="margin-top:14px">
+                    <div class="xs sub b">@Ui.Icon("file", 14) Built from</div>
+                    <div class="row wrap" style="gap:6px;margin-top:6px">
+                        @foreach (var reference in Model.References)
+                        {
+                            <span class="chip">@reference</span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="card mt" id="section-quiz">
+            <div class="rowb">
+                <div>
+                    <h3 style="margin:0">Section quiz</h3>
+                    <p class="sm sub">@PeerMindAI.Controllers.RoadmapController.SectionQuizQuestions questions from this section's pages. Score at least @Model.PassMark% to @(Model.NextSectionId == null ? "complete the roadmap" : $"unlock section {Model.Number + 1}").</p>
+                </div>
+            </div>
+            @if (Model.Status == SectionStatus.Passed)
+            {
+                <div class="alert alert-ok" style="margin-top:12px">
+                    You passed this section.
+                    @if (Model.NextSectionId != null)
+                    {
+                        <a class="b" href="/roadmap/sections/@Model.NextSectionId">Continue to section @(Model.Number + 1)</a>
+                    }
+                </div>
+            }
+            else if (Model.BestScore != null)
+            {
+                <div class="alert alert-info" style="margin-top:12px">
+                    Your best score so far is @Model.BestScore%. Review the lesson above and try again – you need @Model.PassMark%.
+                </div>
+            }
+            @if (!Model.AiConfigured)
+            {
+                <div class="alert alert-info" style="margin-top:12px">The AI features are not configured on this server, so no new quiz can be generated. You can retry an earlier quiz below.</div>
+            }
+            <form method="post" action="/roadmap/sections/@Model.SectionId/quiz" style="margin-top:12px">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-pri" disabled="@(!canGenerate)" data-busy-text="The AI is writing your quiz…">
+                    @Ui.Icon("spark") @(Model.Quizzes.Count == 0 ? "Take the section quiz" : "Take a new section quiz")
+                </button>
+            </form>
+
+            @if (Model.Quizzes.Count > 0)
+            {
+                <h3 class="mt" style="font-size:15px">Earlier quizzes</h3>
+                @foreach (var quiz in Model.Quizzes)
+                {
+                    <div class="li" data-section-quiz="@quiz.QuizId">
+                        <span class="ico @(quiz.BestScore >= quiz.PassMark ? "ok" : quiz.BestScore == null ? "" : "warn")">@Ui.Icon("check")</span>
+                        <div class="grow">
+                            <div class="b sm">@quiz.Title</div>
+                            <div class="xs sub">
+                                @quiz.QuestionCount questions · @Ui.Ago(quiz.CreatedAt) ·
+                                @(quiz.BestScore == null ? "not taken" : $"best {quiz.BestScore}% in {quiz.Attempts} attempt(s)")
+                            </div>
+                        </div>
+                        @if (quiz.LastAttemptId != null)
+                        {
+                            <a class="btn btn-ghost btn-sm" href="/quizzes/results/@quiz.LastAttemptId">Results</a>
+                        }
+                        <form method="post" action="/quizzes/@quiz.QuizId/start">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sec btn-sm">@(quiz.Attempts == 0 ? "Start" : "Retry")</button>
+                        </form>
+                    </div>
+                }
+            }
+        </div>
+    }
+</div>
+

@@ -362,8 +362,34 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 | `tests/browser/workflows.test.js` | Project #3 workflows (47 checks) |
 | `tests/browser/moderation.test.js` | reports and moderation (20 checks) |
 | `tests/browser/project4.test.js` | passwords, materials, AI assistant, security, phone and tablet (48 checks) |
-| `tests/browser/final.test.js` | quizzes, recommendations, tutor courses, AI usage, AI access, Groq format (36 checks) |
+| `tests/browser/final.test.js` | quizzes, recommendations, tutor courses, AI usage, AI access, Groq format (37 checks) |
+| `tests/browser/roadmap.test.js` | AI roadmap: sections, unlocking at 75%, repeating a section, creating and rebuilding, security (41 checks) |
 | `tests/browser/performance.test.js` | response times for NFR-03 |
 | `tests/browser/fake-claude.js` | a local stand-in for the Anthropic and Groq APIs used by the tests |
 | `docs/TEST_REPORT.md` / `.pdf` | the test report |
 
+---
+
+## Part 17 – AI roadmap (student dashboard, Project #2 design)
+
+**Owner: Not assigned yet**
+
+The AI splits a course's materials into sections. Each section ends with a quiz; **75% or more unlocks the next section**, a lower score keeps the student on the same section until they pass.
+
+| Step | Where |
+|---|---|
+| Tables | `roadmaps` (one per enrollment), `roadmap_sections` (number, title, lesson, minutes, topic, status `Locked`/`Current`/`Passed`, best score), `section_references` (material pages of a lesson); a section quiz is a row in `quizzes` with `section_id` set |
+| *AI roadmap* button and the progress card on the dashboard; menu entry | `Views/Student/Index.cshtml` (`#roadmap-button`, `#roadmaps`) ← `StudentController.Index` → `RoadmapRepository.ListForStudentAsync` → `sp_roadmap_list_for_student`; menu in `Views/Shared/_Layout.cshtml` |
+| List of roadmaps and the "Create a roadmap" form (only courses with materials and no roadmap yet) | `RoadmapController.Index` → `RoadmapRepository.ListForStudentAsync`, `GetCoursesWithMaterialsAsync` → `Views/Roadmap/Index.cshtml` |
+| Create: limit of 5 per hour, one roadmap per course, the course needs materials | `RoadmapController.Generate` → `Services/RoadmapGenerator.GenerateAsync` |
+| Send the course's text (spread over all materials, numbered excerpts `[1] (file, p.3)`) and the course topics to the AI, asking for JSON sections | `RoadmapGenerator.AskAiAsync`, `SelectExcerpts` → `AiClient.AskAsync(..., jsonOnly: true)`; usage logged as `RoadmapGenerator` |
+| Check every section: a title, a real lesson, only excerpt numbers that exist; at most 8 sections | `RoadmapGenerator.Parse`, `ReadSection` |
+| Store the roadmap: section 1 is `Current`, the others `Locked`; removed again if storing fails half-way | `RoadmapRepository.CreateAsync`, `AddSectionAsync`, `AddReferenceAsync` → `sp_roadmap_create` (also creates the enrollment), `sp_roadmap_add_section`, `sp_roadmap_add_reference` |
+| The path page (passed, current, locked, progress) | `RoadmapController.Show` → `RoadmapRepository.GetAsync` → `sp_roadmap_get` → `Views/Roadmap/Show.cshtml` (styles `.sect`, `.dot` in `site.css`) |
+| A section: lesson, "Built from" pages, earlier quizzes; a locked section comes **without** its lesson | `RoadmapController.Section` → `RoadmapRepository.GetSectionAsync` → `sp_roadmap_get_section` → `Views/Roadmap/Section.cshtml` |
+| Take the section quiz: 5 new questions from the section's pages, each keeping its own material and page | `RoadmapController.TakeQuiz` → `QuizGenerator.GenerateForSectionAsync` (pages from `RoadmapRepository.GetSectionChunksAsync`; without references the best matching pages via `SourceFinder`) → `sp_section_quiz_create` (**refuses a locked section**) and `sp_quiz_add_question` with `p_material_id` |
+| Answer and submit | the normal quiz pages: `QuizzesController.Take` / `Submit` → `sp_quiz_submit` |
+| **The 75% rule** | `sp_quiz_submit`, part "roadmap progress": best score kept; if passed, the section becomes `Passed` and the next `Locked` section becomes `Current`; the course progress (% of passed sections) is updated in `enrollments`; the notification says whether the next section was unlocked |
+| Result: "section 4 is now unlocked" / "Section 3 is not passed yet, you need 75%" / roadmap completed | `QuizzesController.Result` → `RoadmapRepository.GetAttemptSectionAsync` → `Views/Quizzes/Result.cshtml` (`#roadmap-outcome`) |
+| Repeat a section | *Review the lesson* → *Take a new section quiz* (new questions), or *Retry the same questions* (`QuizzesController.Start`) |
+| Rebuild from the current materials | `RoadmapController.Rebuild` → `RoadmapGenerator.GenerateAsync(replaceExisting: true)` → `sp_roadmap_delete` (removes its section quizzes, resets progress) only after the AI answered |

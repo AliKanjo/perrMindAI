@@ -1,0 +1,86 @@
+@model RoadmapsPage
+@{
+    ViewData["Title"] = "AI roadmap";
+    ViewData["Nav"] = "roadmap";
+    var canGenerate = Model.AiConfigured && Model.AiAllowed && Model.AvailableCourses.Count > 0;
+}
+<div class="ph">
+    <div>
+        <h1>AI roadmap</h1>
+        <p>The AI splits your course materials into sections. Finish each section with a quiz – score at least 75% to unlock the next one.</p>
+    </div>
+</div>
+
+@if (!Model.AiConfigured)
+{
+    <div class="alert alert-info"><b>The AI features are not configured on this server.</b> You can still follow your existing roadmaps.</div>
+}
+else if (!Model.AiAllowed)
+{
+    <div class="alert alert-info">The AI features are turned off for your account.</div>
+}
+
+<div class="g21">
+    <div class="col" style="align-self:start">
+        @if (Model.Roadmaps.Count == 0)
+        {
+            <div class="card">
+                <div class="empty">
+                    <span class="ico">@Ui.Icon("spark", 20)</span>
+                    <h3>No roadmap yet</h3>
+                    <p class="sm">Upload the PDFs of a course, then create a roadmap for it.</p>
+                </div>
+            </div>
+        }
+        @foreach (var roadmap in Model.Roadmaps)
+        {
+            <a class="card" href="/roadmap/@roadmap.CourseId" data-roadmap="@roadmap.CourseId" style="display:block">
+                <div class="rowb">
+                    <div>
+                        <h3 style="margin:0">@roadmap.CourseName</h3>
+                        <div class="xs sub">@roadmap.CourseCode · @roadmap.SectionCount sections · created @Ui.Ago(roadmap.GeneratedAt)</div>
+                    </div>
+                    @if (roadmap.IsCompleted)
+                    {
+                        @Ui.Badge("Completed", "ok")
+                    }
+                    else
+                    {
+                        @Ui.Badge($"{roadmap.PassedCount} of {roadmap.SectionCount} passed", "pri")
+                    }
+                </div>
+                <div class="pg" style="margin:14px 0 8px"><i style="width:@(roadmap.ProgressPercent)%"></i></div>
+                <div class="rowb sm">
+                    <span class="sub">@(roadmap.CurrentTitle == null ? "All sections passed" : $"Now: {roadmap.CurrentTitle}")</span>
+                    <b>@roadmap.ProgressPercent%</b>
+                </div>
+            </a>
+        }
+    </div>
+
+    <div class="card" style="align-self:start">
+        <h3>Create a roadmap</h3>
+        <p class="sm sub mb">The AI reads your materials of the course and builds a step-by-step path with a short lesson per section.</p>
+        <partial name="_FormErrors" />
+        @if (Model.AvailableCourses.Count == 0)
+        {
+            <div class="alert alert-info">
+                Upload a PDF for a course without a roadmap first. <a class="b" href="/materials">My materials</a>
+            </div>
+        }
+        <form method="post" action="/roadmap/generate" novalidate data-validate id="roadmap-form">
+            @Html.AntiForgeryToken()
+            <div class="field">
+                <label asp-for="Form.CourseId"></label>
+                <select asp-for="Form.CourseId" class="sel in" disabled="@(!canGenerate)"
+                        asp-items="@(new SelectList(Model.AvailableCourses.Select(c => new { c.CourseId, Label = $"{c.Name} ({c.Materials} material{(c.Materials == 1 ? "" : "s")})" }), "CourseId", "Label"))">
+                    <option value="">Choose a course</option>
+                </select>
+                <span asp-validation-for="Form.CourseId" class="err"></span>
+            </div>
+            <button type="submit" class="btn btn-pri btn-block" disabled="@(!canGenerate)"
+                    data-busy-text="The AI is building your roadmap…">@Ui.Icon("spark") Create roadmap</button>
+            <p class="xs sub" style="margin-top:8px">This can take up to half a minute. You can create up to @PeerMindAI.Services.RoadmapGenerator.MaxRoadmapsPerHour roadmaps per hour.</p>
+        </form>
+    </div>
+</div>

@@ -9,7 +9,7 @@ subtitle: "SOFT3111 Internet and Web Programming · Project #4"
 
 ## 1. Scope and approach
 
-The tests cover the two main workflows (booking a tutor, becoming a tutor), the AI study assistant, AI practice quizzes with study recommendations, accounts and passwords, the tutor and admin features, error handling, security, small screens, speed and browser support. Every test case is in one of five groups:
+The tests cover the two main workflows (booking a tutor, becoming a tutor), the AI study assistant, AI practice quizzes with study recommendations, the AI roadmap, accounts and passwords, the tutor and admin features, error handling, security, small screens, speed and browser support. Every test case is in one of five groups:
 
 - **Normal operation**: a user does what the feature is meant for.
 - **Invalid input**: wrong, missing or malicious data, checked in the browser *and* on the server.
@@ -17,25 +17,25 @@ The tests cover the two main workflows (booking a tutor, becoming a tutor), the 
 - **Security**: access control and protection of data.
 - **Non-functional requirements**: speed (NFR-03) and browser support (NFR-06).
 
-Most test cases were run **automatically** with four browser test scripts (Playwright driving a real browser), which click through the real application and check the result on screen and in the database. The scripts are in `tests/browser/` and can be re-run (see the README in that folder). A few cases need the environment to change (stopping the database, removing the AI key) and were run **manually** with a helper script. The database was re-imported before each script, so every run starts from the same demo data.
+Most test cases were run **automatically** with five browser test scripts (Playwright driving a real browser), which click through the real application and check the result on screen and in the database. The scripts are in `tests/browser/` and can be re-run (see the README in that folder). A few cases need the environment to change (stopping the database, removing the AI key) and were run **manually** with a helper script. The database was re-imported before each script, so every run starts from the same demo data.
 
 **Test environment:** Ubuntu 24.04, .NET SDK 8.0.134, MariaDB 10.11.14, Chromium (Playwright) and Microsoft Edge 158. Phone and tablet tests used the iPhone 13 and iPad (7th gen.) browser profiles. A fifth script, `performance.test.js`, measures response times.
 
-**About the AI tests:** the application supports two AI providers, Anthropic (Claude) and Groq, chosen in the settings. The AI tests used a local stand-in for both (`tests/browser/fake-claude.js`). It answers in the same formats as the real APIs, rejects requests without the right key and headers, returns quiz questions (including one broken question the application must skip), and can simulate an error, a time-out, an unusable answer and an "I cannot answer" reply. This makes the tests repeatable and free. The automated scripts did not call the real APIs, so that they need no key. Test case TC-38 was then run by hand with a real Groq key (model `openai/gpt-oss-120b`).
+**About the AI tests:** the application supports two AI providers, Anthropic (Claude) and Groq, chosen in the settings. The AI tests used a local stand-in for both (`tests/browser/fake-claude.js`). It answers in the same formats as the real APIs, rejects requests without the right key and headers, returns quiz questions and roadmaps (including a broken question, a broken section and a page that does not exist, which the application must skip), and can simulate an error, a time-out, an unusable answer and an "I cannot answer" reply. This makes the tests repeatable and free. The automated scripts did not call the real APIs, so that they need no key. Test case TC-38 was then run by hand with a real Groq key (model `openai/gpt-oss-120b`).
 
 ## 2. Summary
 
 | Group | Test cases | Passed | Failed | Not run |
 |---|---|---|---|---|
-| Normal operation | 22 | 22 | 0 | 0 |
-| Invalid input | 11 | 11 | 0 | 0 |
-| Exceptional situations | 10 | 10 | 0 | 0 |
-| Security | 7 | 7 | 0 | 0 |
+| Normal operation | 26 | 26 | 0 | 0 |
+| Invalid input | 12 | 12 | 0 | 0 |
+| Exceptional situations | 12 | 12 | 0 | 0 |
+| Security | 8 | 8 | 0 | 0 |
 | Non-functional requirements | 2 | 2 | 0 | 0 |
 | Real API key (manual) | 1 | 1 | 0 | 0 |
-| **Total** | **53** | **53** | **0** | **0** |
+| **Total** | **61** | **61** | **0** | **0** |
 
-The four automated browser scripts ran **151 individual checks, and all 151 passed in Chromium and again in Microsoft Edge**: 47 for the Project #3 workflows, 20 for moderation, 48 for the first Project #4 additions and 36 for quizzes, tutor courses and AI usage. The AI checks also passed with the Groq request format (11 checks). The scripts found no JavaScript errors in the browser and no unhandled errors in the server log. Defects found while testing were fixed before this final run (see section 4).
+The five automated browser scripts ran **193 individual checks, and all 193 passed in Chromium and again in Microsoft Edge**: 47 for the Project #3 workflows, 20 for moderation, 48 for the first Project #4 additions, 37 for quizzes, tutor courses and AI usage, and 41 for the AI roadmap. The AI checks also passed with the Groq request format (11 checks, and the 41 roadmap checks again). The scripts found no JavaScript errors in the browser and no unhandled errors in the server log. Defects found while testing were fixed before this final run (see section 4).
 
 ## 3. Test cases
 
@@ -65,6 +65,10 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 | TC-46 | Groq as the AI provider | Start the application with `AI:Provider = Groq`; generate and take a quiz, ask the assistant, open *AI usage*. | Every AI feature works with Groq's request format. | Quiz generated and scored, answer with page references, AI usage showed "Groq · openai/gpt-oss-120b" (11 of 11 checks). | Pass |
 | TC-53 | Settings from a `.env` file | Put `GROQ_API_KEY`, `AI__BaseUrl` (the stand-in) and `DB_CONNECTION` in a `.env` file in the repository folder; start the app with no other settings; ask the assistant; open *AI usage*. | The app connects to the database and uses Groq with that key; Git ignores the file; the key is not written to the log. | The answer came back with page references; AI usage showed "Groq · openai/gpt-oss-120b"; `git status` did not list `.env`; the log did not contain the key. | Pass |
 | TC-14 | Use on small screens | Open the site on a phone and a tablet; use the menu button to navigate; open every student and admin page. | A menu button replaces the sidebar; no page needs sideways scrolling. | The menu opened and navigated to *My bookings*; no student page (phone) or admin page (tablet) scrolled sideways. | Pass |
+| TC-54 | Follow the AI roadmap | As Aylin click *AI roadmap* on the dashboard and open the Data Structures roadmap and its current section. | The path shows passed, current and locked sections and the progress; the section shows its lesson and the pages it was built from. | Dashboard card "Data Structures 40% · Section 3 of 5: Stacks and Queues"; sections 1–2 *Passed*, 3 *Current*, 4–5 *Locked* without links; the lesson with "Lecture 5 – Stacks.pdf, p.3" and three more pages. | Pass |
+| TC-55 | Section quiz below 75%: repeat the section | On section 3 click *Take the section quiz* and answer 2 of 5 questions correctly. | The AI writes 5 new questions from the section's pages; 40% is not enough, so the student stays on section 3. | "Section 3 quiz – Stacks and Queues" with 5 questions; 40% with "Section 3 is not passed yet. You need 75%…" and *Review the lesson*; section 3 still *Current*, section 4 still *Locked*. | Pass |
+| TC-56 | Section quiz 75% or more: next section unlocks | Retry the same questions and answer all correctly; continue to section 4; pass sections 4 and 5. | The next section opens after each pass; after the last one the roadmap is complete. | "Section 3 passed – section 4 is now unlocked", progress 60%; after section 5 "You passed the last section and completed the roadmap!", all *Passed*, 100% on the roadmap and the dashboard; a notification "The next roadmap section is unlocked". | Pass |
+| TC-57 | Create and rebuild a roadmap | Choose "Calculus II" under *Create a roadmap*; open the new section; click *Rebuild*. | The AI splits the course's materials into sections; section 1 is current; the lesson shows key points and real page references. | "Your roadmap is ready"; section 1 *Current* with two key points and "Integrals cheat sheet.pdf, p.1" and "p.3"; after *Rebuild* "Your roadmap was rebuilt…" and still one roadmap for the course. | Pass |
 
 ### 3.2 Invalid input
 
@@ -81,6 +85,7 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 | TC-23 | Invalid AI questions | Send an empty question; send a 501-character question directly to the server. | Both are refused; nothing is sent to the AI. | "Please type a question."; the server answered 400 "Questions can have at most 500 characters." | Pass |
 | TC-47 | Incomplete quiz forms | Click *Generate quiz* without a material; submit a quiz with unanswered questions; post a single answer directly to the server. | Each is refused with a clear message. | "Please choose a material.", "Please choose an answer." under each open question, and the server answered "Please answer every question before submitting (missing: 2, 3, 4, 5)." | Pass |
 | TC-24 | Invalid password-reset links | Open a reset link a second time; open a link with a made-up token. | Both show "This link is not valid" and allow requesting a new one. | Both showed the "not valid" page. | Pass |
+| TC-58 | Invalid roadmap requests | Click *Create roadmap* without a course; post the form without a course, for Data Structures (already has a roadmap) and for Linear Algebra (no materials). | Each is refused with a clear message, in the browser and on the server. | "Please choose a course." (browser and server), "You already have a roadmap for this course.", "Upload at least one material for this course first." | Pass |
 
 ### 3.3 Exceptional situations
 
@@ -96,6 +101,8 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 | TC-48 | The AI returns an unusable quiz | Generate a quiz from a material for which the AI answers with text instead of JSON. | A friendly error; no half-finished quiz is stored. | "The AI could not create a usable quiz from this material. Please try again."; the number of quizzes did not change. | Pass |
 | TC-49 | Removing a course that is still needed | Elif removes "Data Structures" (she has upcoming sessions); Sara removes her last course. | Both are refused with an explanation. | "You have upcoming sessions for this course. Finish or cancel them before removing it." and "A tutor must teach at least one course." | Pass |
 | TC-32 | Suspended account | Log in as the suspended user `sam.r@university.edu`. | Log-in refused with an explanation. | "This account is suspended. Please contact support@peermind.ai." | Pass |
+| TC-59 | The AI returns an unusable roadmap | Upload a material for Operating Systems for which the AI answers with text instead of JSON, then create a roadmap; in TC-57 the AI also returns one invalid section and a page number that does not exist. | A friendly error and nothing stored; invalid sections and page numbers are skipped. | "The AI could not create a usable roadmap from your materials. Please try again."; still two roadmaps; in TC-57 only the valid section and the two real pages were stored. | Pass |
+| TC-60 | Section without page references | Take the quiz of section 4 ("Trees"), which has no page references in the demo data. | The quiz is made from the best matching pages of the course instead of failing. | Quiz generated, taken and passed; section 5 unlocked. | Pass |
 
 ### 3.4 Security
 
@@ -108,13 +115,14 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 | TC-45 | Admin turns AI features off for a user | The admin clicks *Turn off* for Aylin's AI features; Aylin opens the assistant and the quizzes and posts a question directly. | The pages explain that AI is off and disable the controls; the server refuses requests too. | "turned off" notice, disabled question box and *Generate quiz* button; the server answered 403. | Pass |
 | TC-50 | Quizzes are private | Can Özkan opens Aylin's quiz result by URL and posts a request to start her quiz. | Both are refused. | Both answered 404. | Pass |
 | TC-37 | No account discovery through "forgot password" | Request a reset for an unknown e-mail and for a registered one. | The same answer for both, so nobody can find out which e-mails have accounts. | The two pages were identical apart from the e-mail typed. | Pass |
+| TC-61 | Locked sections and private roadmaps | Aylin opens locked section 4 and posts a quiz request for it directly; Can Özkan opens Aylin's section and roadmap by URL and posts a quiz request; Elif (tutor) opens */roadmap*. | Locked sections show no lesson and are refused by the server (also in the stored procedure); other users get nothing. | "This section is locked" without the lesson; the request was refused with "This section is locked. Pass the quiz of the previous section first."; Can got 404 three times; Elif got the 403 page. | Pass |
 
 ### 3.5 Non-functional requirements
 
 | ID | Functionality | Input / actions | Expected result | Actual result | Result |
 |---|---|---|---|---|---|
 | TC-51 | Speed (NFR-03) | `performance.test.js`: request 23 database-backed pages as the three roles, 25 times one after another and 10 times at once each (805 requests, AI excluded). | At least 95% of the requests finish within 2 seconds. | All 805 requests succeeded; median 8 ms, 95th percentile 25 ms, slowest 30 ms: 100% within 2 seconds. | Pass |
-| TC-52 | Browser support (NFR-06) | Run all four browser test scripts in Chromium and in Microsoft Edge 158. | Every workflow works in both browsers. | 151 of 151 checks passed in Chromium and 151 of 151 in Edge. | Pass |
+| TC-52 | Browser support (NFR-06) | Run all five browser test scripts in Chromium and in Microsoft Edge 158. | Every workflow works in both browsers. | 193 of 193 checks passed in Chromium and 193 of 193 in Edge. | Pass |
 
 ### 3.6 Real API key (manual)
 
@@ -132,6 +140,7 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 | 4 | TC-23 | When a page script handled a form itself, the shared script still showed "Please correct the highlighted fields", hiding the real message. | The shared script leaves such forms alone. |
 | 5 | TC-38 | The default Groq model (`llama-3.3-70b-versatile`) was no longer offered by Groq, so every AI request failed with "404 model not found". | The default model is now `openai/gpt-oss-120b`; the model can be changed with `AI_MODEL` in `.env`. |
 | 6 | TC-38 | The `gpt-oss` model writes page references as 【1】 instead of [1], so they were shown as plain text instead of links. | Both forms are turned into page links. |
+| 7 | TC-56 | The notification after a quiz linked to `/quiz-results/…`, a page that does not exist. | The link now opens the quiz result (`/quizzes/results/…`). |
 
 ## 5. Screenshots
 
@@ -157,6 +166,18 @@ The four automated browser scripts ran **151 individual checks, and all 151 pass
 **Quiz result with explanations, page references and recommendations (TC-40, TC-41)**
 
 ![](test-screenshots/quiz-result.jpg)
+:::
+
+::: keep
+**AI roadmap: passed, current and locked sections (TC-54)**
+
+![](test-screenshots/roadmap-path.jpg)
+:::
+
+::: keep
+**Section quiz below 75%: the student repeats the section (TC-55)**
+
+![](test-screenshots/roadmap-section-failed.jpg)
 :::
 
 ::: keep

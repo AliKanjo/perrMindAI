@@ -168,6 +168,7 @@ public class StudentDashboard
     public int PendingRequests { get; set; }
     public TutorApplication? Application { get; set; }
     public List<StudyRecommendation> Recommendations { get; set; } = new();
+    public List<RoadmapSummary> Roadmaps { get; set; } = new();
 }
 
 /// <summary>Tutor dashboard.</summary>

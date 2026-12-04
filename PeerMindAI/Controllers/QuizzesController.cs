@@ -11,15 +11,17 @@ namespace PeerMindAI.Controllers;
 public class QuizzesController : BaseController
 {
     private readonly QuizRepository _quizzes;
+    private readonly RoadmapRepository _roadmaps;
     private readonly MaterialRepository _materials;
     private readonly AssistantRepository _assistant;
     private readonly QuizGenerator _generator;
     private readonly AiClient _ai;
 
-    public QuizzesController(QuizRepository quizzes, MaterialRepository materials, AssistantRepository assistant,
-        QuizGenerator generator, AiClient ai)
+    public QuizzesController(QuizRepository quizzes, RoadmapRepository roadmaps, MaterialRepository materials,
+        AssistantRepository assistant, QuizGenerator generator, AiClient ai)
     {
         _quizzes = quizzes;
+        _roadmaps = roadmaps;
         _materials = materials;
         _assistant = assistant;
         _generator = generator;
@@ -139,6 +141,8 @@ public class QuizzesController : BaseController
         }
         result.QuizId = quiz.Value.QuizId;
         result.CourseId = quiz.Value.CourseId;
+        // a roadmap section quiz: show whether the next section was unlocked
+        result.Section = await _roadmaps.GetAttemptSectionAsync(attemptId, CurrentUserId);
         return View(result);
     }
 

@@ -1,0 +1,84 @@
+@model RoadmapPage
+@{
+    ViewData["Title"] = $"Roadmap – {Model.Roadmap.CourseName}";
+    ViewData["Nav"] = "roadmap";
+    var aiReady = ViewBag.AiReady as bool? ?? false;
+    var completed = Model.Roadmap.SectionCount > 0 && Model.Roadmap.PassedCount == Model.Roadmap.SectionCount;
+}
+<a class="sm b row mb" style="color:var(--pri)" href="/roadmap">@Ui.Icon("left") All roadmaps</a>
+<div class="ph">
+    <div>
+        <h1>@Model.Roadmap.CourseName</h1>
+        <p>@Model.Roadmap.CourseCode · AI roadmap · @Model.Roadmap.SectionCount sections</p>
+    </div>
+    <form method="post" action="/roadmap/@Model.Roadmap.CourseId/rebuild"
+          data-confirm="Rebuild the roadmap from your current materials? Your progress and the section quizzes of this roadmap will be removed.">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-sec" disabled="@(!aiReady)" data-busy-text="Rebuilding…">@Ui.Icon("spark") Rebuild</button>
+    </form>
+</div>
+
+<div class="card mb">
+    <div class="rowb sm"><b>Your progress</b><b id="roadmap-progress">@Model.Roadmap.ProgressPercent%</b></div>
+    <div class="pg" style="margin-top:10px"><i style="width:@(Model.Roadmap.ProgressPercent)%"></i></div>
+    <p class="xs sub" style="margin-top:8px">
+        @if (completed)
+        {
+            <text>You passed every section. Well done! 🎉</text>
+        }
+        else
+        {
+            <text>@Model.Roadmap.PassedCount of @Model.Roadmap.SectionCount sections passed. Score at least 75% in a section's quiz to unlock the next one.</text>
+        }
+    </p>
+</div>
+
+<div class="tl">
+    @foreach (var step in Model.Sections)
+    {
+        var css = step.Status.ToLowerInvariant();
+        <div class="sect @css" data-section="@step.Number" data-status="@step.Status">
+            <span class="dot">
+                @if (step.Status == SectionStatus.Passed) { @Ui.Icon("check", 18) }
+                else if (step.Status == SectionStatus.Locked) { @Ui.Icon("lock", 16) }
+                else { @step.Number }
+            </span>
+            <div class="grow">
+                <div class="rowb">
+                    <div>
+                        <div class="xs sub">Section @step.Number@(step.EstimatedMinutes == null ? "" : $" · about {step.EstimatedMinutes} min")@(step.TopicName == null ? "" : $" · {step.TopicName}")</div>
+                        <h3 style="margin:2px 0 0">@step.Title</h3>
+                    </div>
+                    @switch (step.Status)
+                    {
+                        case SectionStatus.Passed:
+                            @Ui.Badge($"Passed · {step.BestScore}%", "ok")
+                            break;
+                        case SectionStatus.Current:
+                            @Ui.Badge(step.BestScore == null ? "Current" : $"Current · best {step.BestScore}%", "pri")
+                            break;
+                        default:
+                            @Ui.Badge("Locked", "gray")
+                            break;
+                    }
+                </div>
+                <div class="row wrap" style="margin-top:12px">
+                    @if (step.Status == SectionStatus.Locked)
+                    {
+                        <span class="xs sub">Pass section @(step.Number - 1) to unlock this section.</span>
+                    }
+                    else
+                    {
+                        <a class="btn @(step.Status == SectionStatus.Current ? "btn-pri" : "btn-sec") btn-sm" href="/roadmap/sections/@step.SectionId">
+                            @(step.Status == SectionStatus.Current ? (step.Attempts == 0 ? "Start section" : "Continue section") : "Review section")
+                        </a>
+                        @if (step.Attempts > 0)
+                        {
+                            <span class="xs sub">@step.Attempts quiz attempt(s)</span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
