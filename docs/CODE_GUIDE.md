@@ -42,7 +42,8 @@ The owner of each section comes from [CONTRIBUTIONS.md](../CONTRIBUTIONS.md).
 | `Data/ReaderExtensions.cs` | `r.Text("column")`, `r.Int(...)`, `r.DateOrNull(...)`: read a column by name and handle SQL `NULL`. |
 | `Controllers/BaseController.cs` | Parent of all controllers. `CurrentUserId` (logged-in user), `Toast(...)` (green or red message after the next page load), `JsonError(...)` (error answer for fetch requests). |
 | `Helpers/UserClaims.cs` | Builds the identity stored in the log-in cookie (id, name, email, role) and reads it back with `User.GetUserId()` / `User.GetRole()`. |
-| `Helpers/Ui.cs` | Small HTML helpers used by the views: icons, avatars, status badges, money and date formats. |
+| `Helpers/Ui.cs` | Small HTML helpers used by the views: icons, avatars, status badges, recommendation icons, money and date formats. |
+| `Helpers/TextHelper.cs` | `Shorten(text, length)`: cuts a text to a maximum length and adds "…" (titles, log messages, AI error details). |
 | `Views/Shared/_Layout.cshtml` | The sidebar, top bar and page frame of the logged-in area. The menu is chosen by role. |
 | `Views/Shared/_PublicLayout.cshtml` | Frame of the public pages (landing, log-in, register, errors). |
 | `Views/Shared/_FormErrors.cshtml` | Shows errors that are not tied to one field, such as a message from a stored procedure. |
@@ -287,11 +288,11 @@ One view serves both create and edit: `Views/Courses/Form.cshtml`. Validation ru
 | Limit: 30 questions per hour | `StudyAssistant.AskAsync` → `AssistantRepository.CountRecentQuestionsAsync` |
 | Find the best pages: keyword scoring with a small stemmer | `Services/SourceFinder.FindRelevant` over `MaterialRepository.GetSearchableChunksAsync` |
 | No matching page → honest "not in your materials" answer without calling the AI | `StudyAssistant.AskAsync` (`NotFoundAnswer`) |
-| Otherwise send only those pages to the AI with strict instructions | `StudyAssistant.CallAiAsync` → `Services/AiClient.AskAsync` (Anthropic: POST `/v1/messages` with the `x-api-key` and `anthropic-version` headers; Groq: POST `/openai/v1/chat/completions` with a Bearer token) |
+| Otherwise send only those pages to the AI with strict instructions | `StudyAssistant.CallAiAsync` → `Services/AiRequestLogging.AskAndLogAsync` → `Services/AiClient.AskAsync` (Anthropic: POST `/v1/messages` with the `x-api-key` and `anthropic-version` headers; Groq: POST `/openai/v1/chat/completions` with a Bearer token) |
 | The AI says the pages are not enough (`NOT_IN_MATERIALS`) → honest answer | `StudyAssistant.AskAsync` |
 | Turn `[1]` citations into `[file, p.N]` and keep the cited pages | `StudyAssistant.ReplaceCitations` |
 | Save question, answer and sources | `AssistantRepository.AddMessageAsync` (`sp_ai_message_add`, which also checks the user's AI access) and `AddSourceAsync` (`sp_ai_message_add_source`, only the student's own pages) |
-| Log every AI call, also failed ones | `AssistantRepository.LogUsageAsync` → `ai_usage_logs` |
+| Log every AI call, also failed ones | `Services/AiRequestLogging.AskAndLogAsync`, used by the assistant, the quizzes and the roadmap, so every feature logs the same way → `AssistantRepository.LogUsageAsync` → `ai_usage_logs` |
 | AI errors and time-outs | `AiClient` throws `AiServiceException` with a friendly message; `AssistantController.Ask` returns it as JSON (503), the details go only to the server log |
 
 The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) are read from the configuration, normally from `appsettings.Local.json`. `AiClient` builds the request in the format of the chosen provider and reads its answer, so the rest of the code does not depend on the provider. Without a key, `AiClient.IsConfigured` is false and the page shows a notice.
@@ -306,9 +307,9 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 |---|---|
 | Quiz list and the "Generate a quiz" form | `QuizzesController.Index` → `QuizRepository.ListForStudentAsync` → `Views/Quizzes/Index.cshtml` |
 | Generate: limit of 10 quizzes per hour, the material must be the student's and processed | `QuizzesController.Generate` → `Services/QuizGenerator.GenerateAsync` |
-| Send the material's text (spread over its pages) and the course topics to the AI, asking for JSON | `QuizGenerator.AskAiAsync`, `SelectExcerpts` → `AiClient.AskAsync(..., jsonOnly: true)` |
+| Send the material's text (spread over its pages) and the course topics to the AI, asking for JSON | `QuizGenerator.GenerateAsync` (excerpts from `SourceFinder.SpreadSelection`, instructions from `Instructions`, shared with section quizzes) → `AskForQuestionsAsync` → `AiRequestLogging.AskAndLogAsync(..., jsonOnly: true)` |
 | Check every question: four different options, one correct answer, a page that exists; skip bad ones | `QuizGenerator.Parse`, `ReadQuestion` |
-| Store the quiz, its questions and options (removed again if storing fails half-way) | `QuizRepository.CreateAsync`, `AddQuestionAsync`, `AddOptionAsync` → `sp_quiz_create`, `sp_quiz_add_question`, `sp_quiz_add_option` |
+| Store the quiz, its questions and options (removed again if storing fails half-way) | `QuizRepository.CreateAsync`, then `QuizGenerator.StoreQuestionsAsync` (shared with section quizzes) → `AddQuestionAsync`, `AddOptionAsync` → `sp_quiz_create`, `sp_quiz_add_question`, `sp_quiz_add_option` |
 | Start an attempt (also "Retry") | `QuizzesController.Start` / after generating → `QuizRepository.StartAttemptAsync` → `sp_quiz_start` |
 | Show the questions without the correct answers | `QuizzesController.Take` → `QuizRepository.GetOpenAttemptAsync` → `Views/Quizzes/Take.cshtml` (progress bar script inside) |
 | Submit: every question must be answered (browser and server) | `QuizzesController.Submit` (answers arrive as `answers[questionId] = optionId`) → `SaveAnswerAsync` (`sp_quiz_answer`) → `SubmitAsync` (`sp_quiz_submit`) |
@@ -366,6 +367,8 @@ The provider (`AI:Provider`, Anthropic or Groq) and the API key (`AI:ApiKey`) ar
 | `tests/browser/project4.test.js` | passwords, materials, AI assistant, security, phone and tablet (48 checks) |
 | `tests/browser/final.test.js` | quizzes, recommendations, tutor courses, AI usage, AI access, Groq format (37 checks) |
 | `tests/browser/roadmap.test.js` | AI roadmap: sections, unlocking at 75%, repeating a section, creating and rebuilding, security (41 checks) |
+| `tests/browser/links.test.js` | final review: every page, link and form of each role, and no sideways scrolling on a phone and a tablet (24 checks) |
+| `tests/browser/edgecases.test.js` | final review: too long text, out-of-range numbers, Turkish characters, HTML in names, invalid ids, double submit, expired log-in (35 checks) |
 | `tests/browser/performance.test.js` | response times for NFR-03 |
 | `tests/browser/fake-claude.js` | a local stand-in for the Anthropic and Groq APIs used by the tests |
 | `docs/TEST_REPORT.md` / `.pdf` | the test report |
@@ -384,7 +387,7 @@ The AI splits a course's materials into sections. Each section ends with a quiz;
 | *AI roadmap* button and the progress card on the dashboard; menu entry | `Views/Student/Index.cshtml` (`#roadmap-button`, `#roadmaps`) ← `StudentController.Index` → `RoadmapRepository.ListForStudentAsync` → `sp_roadmap_list_for_student`; menu in `Views/Shared/_Layout.cshtml` |
 | List of roadmaps and the "Create a roadmap" form (only courses with materials and no roadmap yet) | `RoadmapController.Index` → `RoadmapRepository.ListForStudentAsync`, `GetCoursesWithMaterialsAsync` → `Views/Roadmap/Index.cshtml` |
 | Create: limit of 5 per hour, one roadmap per course, the course needs materials | `RoadmapController.Generate` → `Services/RoadmapGenerator.GenerateAsync` |
-| Send the course's text (spread over all materials, numbered excerpts `[1] (file, p.3)`) and the course topics to the AI, asking for JSON sections | `RoadmapGenerator.AskAiAsync`, `SelectExcerpts` → `AiClient.AskAsync(..., jsonOnly: true)`; usage logged as `RoadmapGenerator` |
+| Send the course's text (spread over all materials, numbered excerpts `[1] (file, p.3)`) and the course topics to the AI, asking for JSON sections | `RoadmapGenerator.AskAiAsync` (excerpts from `SourceFinder.SpreadSelection`, at most 1,200 characters each) → `AiRequestLogging.AskAndLogAsync(..., jsonOnly: true)`; usage logged as `RoadmapGenerator` |
 | Check every section: a title, a real lesson, only excerpt numbers that exist; at most 8 sections | `RoadmapGenerator.Parse`, `ReadSection` |
 | Store the roadmap: section 1 is `Current`, the others `Locked`; removed again if storing fails half-way | `RoadmapRepository.CreateAsync`, `AddSectionAsync`, `AddReferenceAsync` → `sp_roadmap_create` (also creates the enrollment), `sp_roadmap_add_section`, `sp_roadmap_add_reference` |
 | The path page (passed, current, locked, progress) | `RoadmapController.Show` → `RoadmapRepository.GetAsync` → `sp_roadmap_get` → `Views/Roadmap/Show.cshtml` (styles `.sect`, `.dot` in `site.css`) |

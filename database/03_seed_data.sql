@@ -16,6 +16,9 @@
 -- =====================================================================
 -- Runs in the database selected in phpMyAdmin (e.g. peermindai_db).
 
+-- the files contain Turkish characters (Işık, Boğaziçi): read them as UTF-8 whatever the client default is
+SET NAMES utf8mb4;
+
 SET @pwd = '$2y$10$945R9ISUwXSxl8oVBqdL.ejUeZozqE/dH20iK0btTDN5MW6QSfhzC';
 SET @T   = CAST(CURDATE() AS DATETIME);   -- today 00:00
 SET @now = NOW();

@@ -1,6 +1,6 @@
 # Contribution summary
 
-PeerMind AI – SOFT3111 Project #3 and Project #4
+PeerMind AI – SOFT3111 Project #3, Project #4 and the final version
 
 Each member continues the area they built in Project #3. [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md) explains every part class by class.
 
@@ -24,6 +24,12 @@ Each member continues the area they built in Project #3. [docs/CODE_GUIDE.md](do
 - **AI roadmap (student dashboard):** the AI splits a course's materials into sections with a lesson each; section quizzes unlock the next section at 75%, otherwise the student repeats the section. Main files: `Controllers/RoadmapController.cs`, `Services/RoadmapGenerator.cs`, `Data/RoadmapRepository.cs`, `Models/RoadmapModels.cs`, `Views/Roadmap/`, `QuizGenerator.GenerateForSectionAsync`.
 - **Database for Project #4:** the new stored procedures for materials, chats, quizzes, passwords, tutor courses and roadmaps (`sp_material_*`, `sp_ai_*`, `sp_quiz_*`, `sp_password_reset_*`, `sp_tutor_remove_course`, `sp_roadmap_*`, `sp_section_quiz_create`), the 75% unlocking in `sp_quiz_submit`, and the new demo data.
 
+**Final version**
+
+- **Database fixes:** `SET NAMES utf8mb4` at the top of every SQL file, so Turkish names import correctly from any terminal, and readable text for report decisions in the admin's activity log (`sp_report_decide`).
+- **Code review of the AI roadmap and the assistant:** one method that picks excerpts spread over the materials (`SourceFinder.SpreadSelection`), one reader for material pages (`MaterialRepository.ReadChunk`), and the roadmap generator rewritten to use the shared helpers.
+- **Clean installation test and README:** installed the project from a fresh clone by following only the README, and wrote the "Known limitations" and "Summary of revisions" sections.
+
 ### Ammar Azzan – 22COMP1048
 
 - **Accounts – registration and log-in:** the registration form (restricted to university e-mail domains), the simulated e-mail verification page, log-in and log-out with a "remember me" option, and the lock-out after five failed log-ins. Main files: `Controllers/AccountController.cs`, `Services/SessionUserValidator.cs`, `Views/Account/Login.cshtml`, `Register.cshtml`, `VerifyEmail.cshtml`.
@@ -39,7 +45,14 @@ Each member continues the area they built in Project #3. [docs/CODE_GUIDE.md](do
 - **Change password:** a separate form on the profile page that checks the current password and the password rules before saving the new one. Main files: `Controllers/AccountController.cs` (`ChangePassword`), `Views/Account/Profile.cshtml`, `Models/AccountModels.cs` (`ChangePasswordForm`, `PasswordRules`).
 - **Forgot and reset password:** the "forgot password" page that gives the same answer for every e-mail, the one-time reset link valid for 30 minutes (the e-mail is simulated in the terminal), and the reset page. Main files: `Controllers/AccountController.cs` (`ForgotPassword`, `ResetPassword`), `Services/DemoEmailSender.cs`, `Views/Account/ForgotPassword.cshtml`, `ResetPassword.cshtml`, `ResetPasswordInvalid.cshtml`.
 - **AI usage monitoring and AI access (FR-13):** the admin's *AI usage* page (requests, tokens, answer time and failures per day, feature and user) and the switch that turns the AI features off or on for one user. Main files: `Controllers/AdminController.cs` (`AiUsage`, `SetAiAccess`), `Data/AiUsageRepository.cs`, `Views/Admin/AiUsage.cshtml`, `Views/Admin/UserDetails.cshtml`.
-- **Automated tests and test report:** the five Playwright browser test scripts (193 checks, run in Chromium and Microsoft Edge), the speed test, the stand-in for the AI providers, and the test report with 61 test cases. Main files: `tests/browser/`, `docs/TEST_REPORT.md`, `docs/TEST_REPORT.pdf`.
+- **Automated tests and test report:** the Playwright browser test scripts, the speed test, the stand-in for the AI providers, and the test report. Main files: `tests/browser/`, `docs/TEST_REPORT.md`, `docs/TEST_REPORT.pdf`.
+
+**Final version**
+
+- **New tests:** `tests/browser/links.test.js` (every page, link and form of each role, phone and tablet layout; 24 checks) and `tests/browser/edgecases.test.js` (long text, out-of-range numbers, Turkish characters, HTML in names, invalid ids, double submit, expired log-in; 35 checks). All 252 checks were run again in Chromium and Microsoft Edge.
+- **Fixes found by the tests:** the hourly rate and GPA range checks (`Models/TutorModels.cs`, `Models/ApplicationModels.cs`), which crashed on very large numbers and let 500.4 and 4.4 through.
+- **Shared AI logging:** one method that calls the AI and logs the request for all AI features (`Services/AiRequestLogging.cs`) and the text-shortening helper (`Helpers/TextHelper.cs`).
+- **Test report:** the final-version test cases TC-62 to TC-69 and defects 8–12 in `docs/TEST_REPORT.md` and `.pdf`.
 
 ### Kenan Aljabi – 21COMP1073
 
@@ -59,6 +72,12 @@ Each member continues the area they built in Project #3. [docs/CODE_GUIDE.md](do
 - **Study recommendations (FR-11):** the results page with explanations and page references, the recommendations (review a topic or pages, retry, find a tutor) on the results page and on the dashboard, and dismissing them with Fetch. Main files: `Views/Quizzes/Result.cshtml`, `Views/Student/Index.cshtml`, `wwwroot/js/recommendations.js`, `QuizzesController.Dismiss`.
 - **Tutors manage their courses (FR-07):** the "Courses you teach" card on the tutor profile, removing a course (refused for the last course or while sessions for it are open), and applying to teach more courses. Main files: `Controllers/TutorController.cs` (`RemoveCourse`), `Views/Tutor/Profile.cshtml`, `Data/TutorRepository.cs` (`RemoveCourseAsync`), `Controllers/TutorApplicationController.cs` (re-application of approved tutors).
 - **User experience on small screens:** the menu button with the slide-in sidebar on phones and tablets, and rows and tables that fit narrow screens. Main files: `Views/Shared/_Layout.cshtml`, `wwwroot/css/site.css`, `wwwroot/js/site.js`.
+
+**Final version**
+
+- **Quiz code review:** one copy of the AI instructions and of the code that stores questions, shared by practice quizzes and section quizzes (`Services/QuizGenerator.cs`), and one recommendation icon helper for the dashboard and the results page (`Ui.RecommendationIcon`).
+- **User interface fixes:** the section quiz page highlights *AI roadmap* and links back to its section (`Views/Quizzes/Take.cshtml`); on phones the app name fills the student's top bar and list rows no longer wrap their arrow (`_Layout.cshtml`, `site.css`).
+- **Clean-up:** removed 13 unused CSS rules left over from the prototype.
 
 ## Work areas in this project
 

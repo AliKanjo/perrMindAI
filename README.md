@@ -2,7 +2,7 @@
 
 An AI-powered peer tutoring and learning platform for university students. Students ask an AI assistant about their own lecture notes, find and book verified peer tutors, and can apply to become tutors themselves.
 
-**Course:** SOFT3111 – Internet and Web Programming, Fall 2026 · **Project #4** (final application)
+**Course:** SOFT3111 – Internet and Web Programming, Fall 2026 · **Final version** (reviewed and improved after Project #4)
 
 **Group members**
 
@@ -103,11 +103,11 @@ PeerMindAI/               the ASP.NET Core MVC application
   Controllers/              one controller per area (Account, Assistant, Tutors, Bookings, Admin, ...)
   Models/                   entities and form models with validation attributes
   Data/                     database access: one repository class per area
-  Services/                 AI client, PDF reading, file storage, log-in session check
-  Helpers/                  small view helpers (icons, badges, date formats)
+  Services/                 AI client and AI features, PDF reading, file storage, log-in session check
+  Helpers/                  small shared helpers (icons, badges, date formats, text shortening)
   Views/                    Razor pages
   wwwroot/css, wwwroot/js   stylesheet and JavaScript
-tests/browser/            automated browser tests
+tests/browser/            automated browser tests (7 scripts) and a speed test
 ```
 
 Controllers handle requests, repositories talk to the database, views only display data. The business rules (double booking, cancellation window, minimum GPA, ...) live in the stored procedures, which raise a readable error message that the application shows to the user.
@@ -257,12 +257,50 @@ These are sample accounts from `03_seed_data.sql`; there are no real passwords o
 
 ## Testing
 
-The test report ([docs/TEST_REPORT.pdf](docs/TEST_REPORT.pdf), source [docs/TEST_REPORT.md](docs/TEST_REPORT.md)) contains 61 test cases covering normal operation, invalid input, exceptional situations, security, speed and browser support. 193 automated browser checks back it, run in both Chromium and Microsoft Edge, plus a speed test (95% of page requests must finish within 2 seconds; measured: 95% within 25 ms). [tests/browser/README.md](tests/browser/README.md) explains how to run them.
+The test report ([docs/TEST_REPORT.pdf](docs/TEST_REPORT.pdf), source [docs/TEST_REPORT.md](docs/TEST_REPORT.md)) contains 69 test cases covering normal operation, invalid input, exceptional situations, security, speed, browser support, every page, link and form of each role, edge cases and a clean installation. 252 automated browser checks back it, all passed in both Chromium and Microsoft Edge, plus a speed test (95% of page requests must finish within 2 seconds; measured: 95% within 24 ms). [tests/browser/README.md](tests/browser/README.md) explains how to run them.
+
+## Known limitations and remaining issues
+
+- **E-mails are simulated.** There is no mail server: after registration the verification page is shown directly, and password-reset e-mails are written to the terminal where the application runs.
+- **Payments and video calls** are not part of the platform (as stated in the proposal). Prices are shown for information only, and sessions take place outside the application.
+- **Only PDF files with a text layer** can be used as study material. A scanned PDF (pictures of pages) is kept but marked *Failed* and cannot be used by the AI, because there is no text recognition (OCR); Word and PowerPoint files must be exported to PDF first.
+- **Page search is keyword based.** The assistant finds the pages that share the most words with the question (with a small stemmer). A question that uses very different words from the material can miss the right page; the assistant then says the answer is not in the materials instead of guessing.
+- **AI answers can contain mistakes.** The quality depends on the AI model; every answer carries a notice. The automated tests use a stand-in for the AI providers, so the real AI was tested by hand (TC-38).
+- **Notifications are not pushed.** New notifications and booking requests appear when a page is opened or reloaded.
+- **One time zone.** All times use the server's clock; there is no time-zone setting per user.
+- **Fixed limits.** 30 assistant questions, 10 quizzes and 5 roadmaps per student per hour; changing them needs a code change.
+- **The seeded materials and transcripts** have their text in the database but no files, so they cannot be downloaded; files uploaded through the application are stored in `PeerMindAI/App_Data/uploads`.
+- **Browsers:** tested automatically in Chromium (Chrome) and Microsoft Edge, on desktop, phone and tablet sizes. Firefox and Safari were not tested.
+- **English only.** The interface is in English; Turkish names and text are stored and shown correctly.
+
+## Summary of revisions and improvements since Project #4
+
+All pages, forms, buttons and links were checked again for every role, and the code was reviewed. No new features were added.
+
+**Bugs fixed**
+
+- A very large hourly rate (for example 99999999999) showed the "Something went wrong" page, and 500.4 or a GPA of 4.4 was accepted, because the range check rounded the value to a whole number first. The checks now compare the exact decimal value.
+- Importing the SQL files from a terminal whose default character set is not UTF-8 stored Turkish names garbled ("IÅŸÄ±k" instead of "Işık"). Every SQL file now starts with `SET NAMES utf8mb4`.
+- The admin's recent activity showed the internal value "Report decided: UserSuspended"; it now reads "Report decided: user suspended".
+- On a roadmap section quiz the menu highlighted *Practice quizzes* and "Back" led to the quiz list; it now highlights *AI roadmap* and leads back to the section.
+
+**User interface**
+
+- On phones the app name now appears in the student's top bar (the search box is hidden there), and the arrow at the end of list rows no longer wraps onto its own line.
+
+**Code quality**
+
+- Removed duplicated code: one method for calling the AI and logging the request (`Services/AiRequestLogging.cs`) used by the assistant, the quizzes and the roadmap; one method for picking excerpts spread over a material (`SourceFinder.SpreadSelection`); one text-shortening helper (`Helpers/TextHelper.cs`) instead of four copies; one copy of the quiz instructions and of the code that stores quiz questions for practice and section quizzes; one reader for material pages in the repositories; one recommendation icon helper for the dashboard and the quiz result.
+- Removed 13 unused CSS rules left over from the prototype. The build has no warnings, and the code has no debug output.
+
+**Testing**
+
+- New `links.test.js`: visits every page reachable by links as a visitor, student, tutor and admin, checks every form posts to an existing action, and checks every page on a phone and a tablet (24 checks).
+- New `edgecases.test.js`: too long text, out-of-range and non-numeric numbers, Turkish characters, HTML and script in names, invalid and other users' ids, double submit, expired log-in (35 checks).
+- A clean installation from a fresh clone, following only this README.
+- All 252 checks were run again in Chromium and Microsoft Edge; the test report has 8 new test cases (69 in total) and 5 new defects with their fixes.
 
 ## Notes
 
-- **E-mails are simulated.** The project has no mail server. After registration, the verification page is shown directly. Password-reset e-mails are written to the terminal where the application runs; copy the link from there.
-- **Payments and video calls** are out of scope, as stated in the proposal. Prices are shown for information only.
 - **Database technology:** the proposal planned SQL Server with Entity Framework Core; the application uses MariaDB/MySQL with SQL stored procedures instead, which is what the course covers and what XAMPP provides.
-- The seeded materials and transcripts are sample records whose text is in the database but whose files are not; files uploaded through the application are stored in `PeerMindAI/App_Data/uploads`.
 - Data is stored in MariaDB/MySQL, so it is kept when the application or the database server is restarted.

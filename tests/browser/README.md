@@ -11,6 +11,8 @@ The results are summarised in [docs/TEST_REPORT.md](../../docs/TEST_REPORT.md).
 | `project4.test.js` | change and reset password, material upload, AI assistant, access control, security headers, SQL injection, phone and tablet layouts | 48 |
 | `final.test.js` | AI practice quizzes and recommendations, tutors managing their courses, AI usage page, AI access switch | 37 |
 | `roadmap.test.js` | AI roadmap: dashboard card, passed/current/locked sections, section quiz below and above 75%, completing a roadmap, creating and rebuilding, invalid and unusable AI answers, locked and private sections, phone layout | 41 |
+| `links.test.js` | every page reachable by links as a visitor, student, tutor and admin: no errors, no JavaScript errors, no broken images, every form posts to an existing action, no sideways scrolling on a phone and a tablet | 24 |
+| `edgecases.test.js` | too long text, out-of-range numbers, Turkish characters, HTML and script in names, invalid ids, double submit, expired log-in, missing anti-forgery token | 35 |
 | `performance.test.js` | response times of 23 pages as the three roles (NFR-03: 95% within 2 seconds) | – |
 
 ## Running them

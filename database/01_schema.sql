@@ -21,6 +21,9 @@
 -- 1. USERS & ACCOUNTS  (FR-01, FR-02, NFR-02)
 -- =====================================================================
 
+-- the files contain Turkish characters (Işık, Boğaziçi): read them as UTF-8 whatever the client default is
+SET NAMES utf8mb4;
+
 CREATE TABLE IF NOT EXISTS universities (
   university_id  INT AUTO_INCREMENT PRIMARY KEY,
   name           VARCHAR(150) NOT NULL,

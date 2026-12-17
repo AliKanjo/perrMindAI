@@ -21,6 +21,9 @@
 -- If the two differ (for example utf8mb4_unicode_ci and utf8mb4_general_ci),
 -- every comparison fails with "Illegal mix of collations". This line makes
 -- them equal, whatever collation the database was created with.
+-- the files contain Turkish characters (Işık, Boğaziçi): read them as UTF-8 whatever the client default is
+SET NAMES utf8mb4;
+
 SET collation_connection = @@collation_database;
 
 -- ---------------------------------------------------------------------

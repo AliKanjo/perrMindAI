@@ -6,6 +6,9 @@
 -- Runs in the database selected in phpMyAdmin (e.g. peermindai_db).
 -- =====================================================================
 
+-- the files contain Turkish characters (Işık, Boğaziçi): read them as UTF-8 whatever the client default is
+SET NAMES utf8mb4;
+
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP VIEW IF EXISTS vw_approved_tutors, vw_booking_details, vw_admin_dashboard;

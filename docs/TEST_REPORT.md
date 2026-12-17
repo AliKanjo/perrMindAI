@@ -1,25 +1,26 @@
 ---
 title: "PeerMind AI – Test Report"
-subtitle: "SOFT3111 Internet and Web Programming · Project #4"
+subtitle: "SOFT3111 Internet and Web Programming · Final version"
 ---
 
 **Group:** Ali Kanjo (23COMP1065), Ammar Azzan (22COMP1048), Kenan Aljabi (21COMP1073)\
-**Test date:** 28 November 2026\
+**Test date:** 17 December 2026 (final version; Project #4 tests on 28 November 2026, all run again)\
 **Version tested:** `main` branch of <https://github.com/AliKanjo/perrMindAI>
 
 ## 1. Scope and approach
 
-The tests cover the two main workflows (booking a tutor, becoming a tutor), the AI study assistant, AI practice quizzes with study recommendations, the AI roadmap, accounts and passwords, the tutor and admin features, error handling, security, small screens, speed and browser support. Every test case is in one of five groups:
+The tests cover the two main workflows (booking a tutor, becoming a tutor), the AI study assistant, AI practice quizzes with study recommendations, the AI roadmap, accounts and passwords, the tutor and admin features, error handling, security, small screens, speed and browser support. For the final version every page, link and form was checked again, unusual input and edge cases were added, and the application was installed from scratch by following only the README. Every test case is in one of six groups:
 
 - **Normal operation**: a user does what the feature is meant for.
 - **Invalid input**: wrong, missing or malicious data, checked in the browser *and* on the server.
 - **Exceptional situations**: conflicts, failures of other systems, and rules that block an action.
 - **Security**: access control and protection of data.
 - **Non-functional requirements**: speed (NFR-03) and browser support (NFR-06).
+- **Final version review**: every page, link and form per role, edge cases, and a clean installation.
 
-Most test cases were run **automatically** with five browser test scripts (Playwright driving a real browser), which click through the real application and check the result on screen and in the database. The scripts are in `tests/browser/` and can be re-run (see the README in that folder). A few cases need the environment to change (stopping the database, removing the AI key) and were run **manually** with a helper script. The database was re-imported before each script, so every run starts from the same demo data.
+Most test cases were run **automatically** with seven browser test scripts (Playwright driving a real browser), which click through the real application and check the result on screen and in the database. The scripts are in `tests/browser/` and can be re-run (see the README in that folder). A few cases need the environment to change (stopping the database, removing the AI key) and were run **manually** with a helper script. The database was re-imported before each script, so every run starts from the same demo data.
 
-**Test environment:** Ubuntu 24.04, .NET SDK 8.0.134, MariaDB 10.11.14, Chromium (Playwright) and Microsoft Edge 158. Phone and tablet tests used the iPhone 13 and iPad (7th gen.) browser profiles. A fifth script, `performance.test.js`, measures response times.
+**Test environment:** Ubuntu 24.04, .NET SDK 8.0.134, MariaDB 10.11.14, Chromium (Playwright) and Microsoft Edge 159. Phone and tablet tests used the iPhone 13, iPad (7th gen.) and iPad Mini browser profiles. A further script, `performance.test.js`, measures response times.
 
 **About the AI tests:** the application supports two AI providers, Anthropic (Claude) and Groq, chosen in the settings. The AI tests used a local stand-in for both (`tests/browser/fake-claude.js`). It answers in the same formats as the real APIs, rejects requests without the right key and headers, returns quiz questions and roadmaps (including a broken question, a broken section and a page that does not exist, which the application must skip), and can simulate an error, a time-out, an unusable answer and an "I cannot answer" reply. This makes the tests repeatable and free. The automated scripts did not call the real APIs, so that they need no key. Test case TC-38 was then run by hand with a real Groq key (model `openai/gpt-oss-120b`).
 
@@ -33,9 +34,10 @@ Most test cases were run **automatically** with five browser test scripts (Playw
 | Security | 8 | 8 | 0 | 0 |
 | Non-functional requirements | 2 | 2 | 0 | 0 |
 | Real API key (manual) | 1 | 1 | 0 | 0 |
-| **Total** | **61** | **61** | **0** | **0** |
+| Final version review | 8 | 8 | 0 | 0 |
+| **Total** | **69** | **69** | **0** | **0** |
 
-The five automated browser scripts ran **193 individual checks, and all 193 passed in Chromium and again in Microsoft Edge**: 47 for the Project #3 workflows, 20 for moderation, 48 for the first Project #4 additions, 37 for quizzes, tutor courses and AI usage, and 41 for the AI roadmap. The AI checks also passed with the Groq request format (11 checks, and the 41 roadmap checks again). The scripts found no JavaScript errors in the browser and no unhandled errors in the server log. Defects found while testing were fixed before this final run (see section 4).
+The seven automated browser scripts ran **252 individual checks, and all 252 passed in Chromium and again in Microsoft Edge**: 47 for the Project #3 workflows, 20 for moderation, 48 for the first Project #4 additions, 37 for quizzes, tutor courses and AI usage, 41 for the AI roadmap, 24 for every page, link and form of each role on desktop, phone and tablet, and 35 for edge cases. The AI checks also passed with the Groq request format (11 checks, and the 41 roadmap checks again). The scripts found no JavaScript errors in the browser and no unhandled errors in the server log. Defects found while testing were fixed before this final run (see section 4; numbers 8–12 were found in the final review).
 
 ## 3. Test cases
 
@@ -121,14 +123,27 @@ The five automated browser scripts ran **193 individual checks, and all 193 pass
 
 | ID | Functionality | Input / actions | Expected result | Actual result | Result |
 |---|---|---|---|---|---|
-| TC-51 | Speed (NFR-03) | `performance.test.js`: request 23 database-backed pages as the three roles, 25 times one after another and 10 times at once each (805 requests, AI excluded). | At least 95% of the requests finish within 2 seconds. | All 805 requests succeeded; median 8 ms, 95th percentile 25 ms, slowest 30 ms: 100% within 2 seconds. | Pass |
-| TC-52 | Browser support (NFR-06) | Run all five browser test scripts in Chromium and in Microsoft Edge 158. | Every workflow works in both browsers. | 193 of 193 checks passed in Chromium and 193 of 193 in Edge. | Pass |
+| TC-51 | Speed (NFR-03) | `performance.test.js`: request 23 database-backed pages as the three roles, 25 times one after another and 10 times at once each (805 requests, AI excluded). | At least 95% of the requests finish within 2 seconds. | All 805 requests succeeded; median 10 ms, 95th percentile 24 ms, slowest 33 ms: 100% within 2 seconds. | Pass |
+| TC-52 | Browser support (NFR-06) | Run all seven browser test scripts in Chromium and in Microsoft Edge 159. | Every workflow works in both browsers. | 252 of 252 checks passed in Chromium and 252 of 252 in Edge. | Pass |
 
 ### 3.6 Real API key (manual)
 
 | ID | Functionality | Input / actions | Expected result | Actual result | Result |
 |---|---|---|---|---|---|
 | TC-38 | AI features with a real API key | Put a real Groq or Anthropic API key in `.env` (or `appsettings.Local.json`). Ask Aylin's chat "Explain LIFO vs FIFO", then generate a 5-question quiz from "Lecture 5 – Stacks.pdf". | A plain-language answer that cites the Lecture 5 or Syllabus pages; a sensible quiz with explanations. | Run with a real Groq key (`openai/gpt-oss-120b`). The chat explained LIFO vs FIFO and BFS in plain language with clickable page references. The quiz "Stacks – Lecture 5 Practice Quiz" had 5 sensible questions (LIFO, push, pop, stack vs queue, enqueue), each with an explanation and a page source (p.3, p.8). Answering 3 of 5 correctly gave 60% "Not quite there yet" (pass mark 75%), showed the correct answers for the 2 missed questions and recommended reviewing "Stacks", asking the AI and finding a Data Structures tutor. | Pass |
+
+### 3.7 Final version review
+
+| ID | Functionality | Input / actions | Expected result | Actual result | Result |
+|---|---|---|---|---|---|
+| TC-62 | Every page and link works | `links.test.js`: as a visitor, student, tutor and admin, start on the home page or dashboard and follow every link on every page (up to 3 pages of each kind, for example 3 booking pages). | No page answers with an error or the "Something went wrong" page; no JavaScript errors; no broken images. | Visited 4 pages as a visitor, 25 as a student, 13 as a tutor and 18 as an admin: all opened, no JavaScript errors, no broken images. | Pass |
+| TC-63 | Every form and button posts to a real action | The same script posts every kind of form found on those pages to its address *without* the anti-forgery token, so nothing is changed. | Each answers 400 (the action exists and refuses the missing token), never 404 or 405 (missing action). | 3, 17, 12 and 13 kinds of forms for the four roles: all exist. | Pass |
+| TC-64 | Layout on phones and tablets | Open every page from TC-62 again in the iPhone 13 and the iPad Mini profiles; check the screenshots of the main pages. | No page is wider than the screen; navigation works; nothing overlaps. | No page scrolls sideways on either device. The screenshots showed two small problems, now fixed (defects 9 and 10). | Pass |
+| TC-65 | Too long text and numbers out of range | `edgecases.test.js` with the browser checks switched off, so that only the server decides: a 500-character name, SQL in the phone number, an hourly rate of -5, 500.4, 99999999999 and "abc", a 5000-character bio. | Each is refused by the server with a clear message next to the field and nothing is saved. | "Your name must have 3 to 120 characters.", "Use only digits, spaces and + ( ) - in the phone number.", "The hourly rate must be between 0 and 500." (after fixing defect 11), "The value 'abc' is not valid for Hourly rate.", "The bio can have at most 1000 characters."; the old values stayed. | Pass |
+| TC-66 | Turkish characters and HTML in names | Save the name "Çağla Öztürk-Şahin O'Neil İğdır"; search tutors for `Işık ğüşöç %_'";`; save a name and a tutor headline that contain `<img onerror=…>` and `<script>`, and open the dashboard, the tutor search (drawn by JavaScript) and the admin user list. | Special characters are stored and shown exactly; HTML is shown as text and never run. | The name was saved and shown exactly; the search answered normally; the HTML appeared as text on all three pages and no script ran. | Pass |
+| TC-67 | Pages that do not exist or are not allowed | Open `/bookings/999999`, `/bookings/abc`, `/bookings/-1`, `/bookings/99999999999`, a missing tutor, quiz result, quiz attempt, roadmap and section, an unknown address, and (as a student) an admin page; as the admin a missing user and course. | A friendly "not found" or "access denied" page with a way back, never a crash. | 404 page for every missing or invalid id (also negative and too large ones); the student got the "access denied" page. | Pass |
+| TC-68 | Double submit and an expired log-in | Double-click *Create account*; delete the log-in cookie while the profile form is open and save it; open the dashboard; log in again; post a form without the anti-forgery token. | One account only; the form sent while logged out changes nothing and leads to the log-in page, which returns to the wanted page afterwards; the token-less form is refused. | One account was created; the save was redirected to the log-in page and changed nothing; after logging in the student was back on `/student`; the token-less form got 400. | Pass |
+| TC-69 | Clean installation | Clone the repository into an empty folder, create a new database and follow only the README: import the three SQL files from a terminal, put the connection in `appsettings.Local.json`, `dotnet run` without an AI key, log in with the three demo accounts, run `links.test.js` against it. | The application builds and starts; all demo accounts work; the AI pages say the AI is not configured; all pages work. | Built and started in 10 seconds; all three demo log-ins worked; "The AI assistant is not configured on this server"; 24 of 24 checks passed, no errors in the log. The first try showed Turkish names garbled (defect 12), now fixed. | Pass |
 
 ## 4. Defects found and fixed during testing
 
@@ -141,6 +156,11 @@ The five automated browser scripts ran **193 individual checks, and all 193 pass
 | 5 | TC-38 | The default Groq model (`llama-3.3-70b-versatile`) was no longer offered by Groq, so every AI request failed with "404 model not found". | The default model is now `openai/gpt-oss-120b`; the model can be changed with `AI_MODEL` in `.env`. |
 | 6 | TC-38 | The `gpt-oss` model writes page references as 【1】 instead of [1], so they were shown as plain text instead of links. | Both forms are turned into page links. |
 | 7 | TC-56 | The notification after a quiz linked to `/quiz-results/…`, a page that does not exist. | The link now opens the quiz result (`/quizzes/results/…`). |
+| 8 | TC-62 | The admin's recent activity showed the internal value "Report decided: UserSuspended". | The stored procedure writes readable text ("Report decided: user suspended"). |
+| 9 | TC-62 | On a section quiz the menu highlighted *Practice quizzes* and "Back" led to the quiz list instead of the roadmap section. | The page highlights *AI roadmap* and links back to its section. |
+| 10 | TC-64 | On phones the arrow at the end of a list row wrapped onto its own line, and the student's top bar was empty because the search box is hidden. | The arrow is hidden on phones (the whole row is a link); the app name is shown in the top bar. |
+| 11 | TC-65 | An hourly rate of 99999999999 showed "Something went wrong", and 500.4 (or a GPA of 4.4) was accepted, because the range check turned the value into a whole number first. | The range checks compare the exact decimal value. |
+| 12 | TC-69 | Importing the SQL files from a terminal whose default character set is not UTF-8 stored "Işık" as "IÅŸÄ±k". | Every SQL file starts with `SET NAMES utf8mb4`, so the import is correct with any client. |
 
 ## 5. Screenshots
 
