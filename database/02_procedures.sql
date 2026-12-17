@@ -1676,7 +1676,11 @@ BEGIN
     END IF;
 
     INSERT INTO audit_logs (admin_id, action, target_table, target_id, details)
-    VALUES (p_admin_id, CONCAT('Report decided: ', p_decision), 'reports', p_report_id, p_note);
+    VALUES (p_admin_id,
+            CONCAT('Report decided: ', CASE p_decision WHEN 'WarningSent' THEN 'warning sent'
+                                                       WHEN 'UserSuspended' THEN 'user suspended'
+                                                       ELSE 'dismissed' END),
+            'reports', p_report_id, p_note);
   COMMIT;
 END$$
 

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using PeerMindAI.Data;
+using PeerMindAI.Helpers;
 using PeerMindAI.Models;
 
 namespace PeerMindAI.Services;
@@ -88,7 +89,7 @@ public partial class StudyAssistant
             }
         }
 
-        await _assistant.SetTitleIfNewAsync(conversation.ConversationId, Shorten(question, 60));
+        await _assistant.SetTitleIfNewAsync(conversation.ConversationId, TextHelper.Shorten(question, 60));
         var questionId = await _assistant.AddMessageAsync(conversation.ConversationId, studentId, "User", question, null);
         var answerId = await _assistant.AddMessageAsync(conversation.ConversationId, studentId, "Assistant", answerText, grounded);
         foreach (var chunk in cited)
@@ -119,19 +120,8 @@ public partial class StudyAssistant
         }
         prompt.Append("Question: ").Append(question);
 
-        try
-        {
-            var answer = await _ai.AskAsync(SystemPrompt, prompt.ToString());
-            await _assistant.LogUsageAsync(studentId, _ai.Model, answer.InputTokens, answer.OutputTokens,
-                answer.LatencyMs, succeeded: true, error: null);
-            return answer.Text;
-        }
-        catch (AiServiceException ex)
-        {
-            _logger.LogWarning("AI request failed: {Details}", ex.TechnicalDetails);
-            await _assistant.LogUsageAsync(studentId, _ai.Model, 0, 0, 0, succeeded: false, error: ex.TechnicalDetails);
-            throw;
-        }
+        var answer = await _ai.AskAndLogAsync(_assistant, _logger, studentId, "StudyAssistant", SystemPrompt, prompt.ToString());
+        return answer.Text;
     }
 
     /// <summary>
@@ -163,6 +153,4 @@ public partial class StudyAssistant
         return (text.Trim(), cited);
     }
 
-    private static string Shorten(string text, int length) =>
-        text.Length <= length ? text : text[..(length - 1)].TrimEnd() + "…";
 }

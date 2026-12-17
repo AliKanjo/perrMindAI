@@ -8,7 +8,9 @@
     "test:moderation": "node moderation.test.js",
     "test:project4": "node project4.test.js",
     "test:final": "node final.test.js",
-    "test:roadmap": "node roadmap.test.js"
+    "test:roadmap": "node roadmap.test.js",
+    "test:links": "node links.test.js",
+    "test:edgecases": "node edgecases.test.js"
   },
   "devDependencies": {
     "playwright": "^1.49.0"

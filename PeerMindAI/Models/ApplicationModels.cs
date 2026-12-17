@@ -66,7 +66,7 @@ public class TutorApplicationForm
     public string Major { get; set; } = "";
 
     [Required(ErrorMessage = "Please enter your GPA.")]
-    [Range(0, 4, ErrorMessage = "The GPA must be between 0.00 and 4.00.")]
+    [Range(0.0, 4.0, ErrorMessage = "The GPA must be between 0.00 and 4.00.")]
     [Display(Name = "GPA")]
     public decimal? Gpa { get; set; }
 

@@ -102,10 +102,16 @@ public class QuizRepository
     public async Task<QuizAttemptPage?> GetOpenAttemptAsync(int attemptId, int studentId)
     {
         var header = await _db.QuerySqlAsync(
-            @"SELECT a.attempt_id, q.title, q.pass_mark_percent
+            @"SELECT a.attempt_id, q.title, q.pass_mark_percent, q.section_id
               FROM quiz_attempts a JOIN quizzes q ON q.quiz_id = a.quiz_id
               WHERE a.attempt_id = @attempt_id AND a.student_id = @student_id AND a.submitted_at IS NULL",
-            r => new QuizAttemptPage { AttemptId = r.Int("attempt_id"), Title = r.Text("title"), PassMark = r.Int("pass_mark_percent") },
+            r => new QuizAttemptPage
+            {
+                AttemptId = r.Int("attempt_id"),
+                Title = r.Text("title"),
+                PassMark = r.Int("pass_mark_percent"),
+                SectionId = r.IntOrNull("section_id")
+            },
             Database.In("@attempt_id", attemptId), Database.In("@student_id", studentId));
         var page = header.FirstOrDefault();
         if (page == null)

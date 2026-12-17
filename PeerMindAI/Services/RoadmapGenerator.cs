@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using PeerMindAI.Data;
+using PeerMindAI.Helpers;
 using PeerMindAI.Models;
 
 namespace PeerMindAI.Services;
@@ -19,6 +20,7 @@ public class RoadmapGenerator
     public const int MaxSections = 8;
     private const int MaxSourceCharacters = 14000;
     private const int MaxExcerptCharacters = 1200;
+    private const string Feature = "RoadmapGenerator";
 
     private readonly RoadmapRepository _roadmaps;
     private readonly MaterialRepository _materials;
@@ -48,7 +50,7 @@ public class RoadmapGenerator
     /// </summary>
     public async Task<int> GenerateAsync(int studentId, int courseId, bool replaceExisting)
     {
-        if (await _assistant.CountRecentQuestionsAsync(studentId, "RoadmapGenerator") >= MaxRoadmapsPerHour)
+        if (await _assistant.CountRecentQuestionsAsync(studentId, Feature) >= MaxRoadmapsPerHour)
         {
             throw new DbRuleException($"You can generate up to {MaxRoadmapsPerHour} roadmaps per hour. Please try again later.");
         }
@@ -65,7 +67,7 @@ public class RoadmapGenerator
             throw new DbRuleException("Upload at least one material for this course first.");
         }
 
-        var excerpts = SelectExcerpts(chunks);
+        var excerpts = SourceFinder.SpreadSelection(chunks, MaxSourceCharacters, MaxExcerptCharacters);
         var topics = await _quizzes.GetCourseTopicsAsync(courseId);
         var sections = await AskAiAsync(studentId, excerpts, topics.Select(t => t.Name).ToList());
 
@@ -123,54 +125,17 @@ public class RoadmapGenerator
         }
         prompt.Append("Create the roadmap.");
 
-        AiClient.Answer answer;
-        try
-        {
-            answer = await _ai.AskAsync(system, prompt.ToString(), maxTokens: 400 + MaxSections * 450, jsonOnly: true);
-            await _assistant.LogUsageAsync(studentId, _ai.Model, answer.InputTokens, answer.OutputTokens, answer.LatencyMs,
-                succeeded: true, error: null, feature: "RoadmapGenerator");
-        }
-        catch (AiServiceException ex)
-        {
-            _logger.LogWarning("Roadmap generation failed: {Details}", ex.TechnicalDetails);
-            await _assistant.LogUsageAsync(studentId, _ai.Model, 0, 0, 0, succeeded: false, error: ex.TechnicalDetails,
-                feature: "RoadmapGenerator");
-            throw;
-        }
+        var answer = await _ai.AskAndLogAsync(_assistant, _logger, studentId, Feature, system, prompt.ToString(),
+            maxTokens: 400 + MaxSections * 450, jsonOnly: true);
 
         var sections = Parse(answer.Text, excerpts.Count);
         if (sections == null || sections.Count == 0)
         {
-            _logger.LogWarning("The AI returned an unusable roadmap: {Text}", answer.Text.Length > 300 ? answer.Text[..300] : answer.Text);
+            _logger.LogWarning("The AI returned an unusable roadmap: {Text}", TextHelper.Shorten(answer.Text, 300));
             throw new AiServiceException("The AI could not create a usable roadmap from your materials. Please try again.",
                 "Unusable roadmap JSON");
         }
         return sections;
-    }
-
-    /// <summary>Takes excerpts spread evenly over all materials until the size limit is reached.</summary>
-    private static List<SourceChunk> SelectExcerpts(List<SourceChunk> chunks)
-    {
-        var total = chunks.Sum(c => Math.Min(c.Content.Length, MaxExcerptCharacters));
-        var step = total <= MaxSourceCharacters ? 1 : (int)Math.Ceiling((double)total / MaxSourceCharacters);
-
-        var selected = new List<SourceChunk>();
-        var size = 0;
-        for (var i = 0; i < chunks.Count && size < MaxSourceCharacters; i += step)
-        {
-            var chunk = chunks[i];
-            var content = chunk.Content.Length <= MaxExcerptCharacters ? chunk.Content : chunk.Content[..MaxExcerptCharacters];
-            selected.Add(new SourceChunk
-            {
-                ChunkId = chunk.ChunkId,
-                MaterialId = chunk.MaterialId,
-                FileName = chunk.FileName,
-                PageNumber = chunk.PageNumber,
-                Content = content
-            });
-            size += content.Length;
-        }
-        return selected;
     }
 
     /// <summary>Reads and checks the AI's JSON. Invalid sections are skipped; null when nothing usable came back.</summary>
@@ -238,8 +203,6 @@ public class RoadmapGenerator
                     : lesson.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length / 20 + 10;
         var topic = item.TryGetProperty("topic", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() : null;
 
-        return new GeneratedSection(Shorten(title, 150), Shorten(lesson, 6000), Math.Clamp(minutes, 5, 180), topic, sources);
+        return new GeneratedSection(TextHelper.Shorten(title, 150), TextHelper.Shorten(lesson, 6000), Math.Clamp(minutes, 5, 180), topic, sources);
     }
-
-    private static string Shorten(string text, int length) => text.Length <= length ? text : text[..(length - 1)].TrimEnd() + "…";
 }

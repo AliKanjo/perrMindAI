@@ -75,9 +75,7 @@ else
         @foreach (var recommendation in Model.Recommendations)
         {
             <div class="li">
-                <span class="ico @(recommendation.Type == "FindTutor" ? "blue" : recommendation.Type == "RetryQuiz" ? "warn" : "")">
-                    @Ui.Icon(recommendation.Type == "FindTutor" ? "users" : recommendation.Type == "RetryQuiz" ? "clock" : "file")
-                </span>
+                @Ui.RecommendationIcon(recommendation.Type)
                 <div class="grow sm">@recommendation.Message</div>
                 @switch (recommendation.Type)
                 {

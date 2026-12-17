@@ -145,14 +145,7 @@ public class RoadmapRepository
                                      AND (sr.page_number = 0 OR ch.page_number = sr.page_number)
               WHERE sr.section_id = @section_id AND e.student_id = @student_id
               ORDER BY ch.material_id, ch.chunk_index",
-            r => new SourceChunk
-            {
-                ChunkId = r.Int("chunk_id"),
-                MaterialId = r.Int("material_id"),
-                FileName = r.Text("file_name"),
-                PageNumber = r.IntOrNull("page_number"),
-                Content = r.Text("content")
-            },
+            MaterialRepository.ReadChunk,
             Database.In("@section_id", sectionId),
             Database.In("@student_id", studentId));
 

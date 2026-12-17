@@ -99,6 +99,19 @@ public static class Ui
         return Badge(text, color);
     }
 
+    /// <summary>The round icon of a recommendation: a tutor, a quiz to retry, or material to review.</summary>
+    public static IHtmlContent RecommendationIcon(string type, int size = 18)
+    {
+        var (color, icon) = type switch
+        {
+            "FindTutor" => ("blue", "users"),
+            "RetryQuiz" => ("warn", "clock"),
+            _ => ("", "file")
+        };
+        var box = size < 18 ? " style=\"width:34px;height:34px\"" : "";
+        return new HtmlString($"<span class=\"ico {color}\"{box}>{Icon(icon, size)}</span>");
+    }
+
     public static IHtmlContent RoleBadge(string role) =>
         Badge(role, role == "Tutor" ? "pri" : role == "Admin" ? "blue" : "gray");
 

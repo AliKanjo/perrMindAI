@@ -94,9 +94,7 @@
             @foreach (var recommendation in Model.Recommendations)
             {
                 <div class="li" data-recommendation="@recommendation.RecommendationId">
-                    <span class="ico @(recommendation.Type == "FindTutor" ? "blue" : recommendation.Type == "RetryQuiz" ? "warn" : "")" style="width:34px;height:34px">
-                        @Ui.Icon(recommendation.Type == "FindTutor" ? "users" : recommendation.Type == "RetryQuiz" ? "clock" : "file", 16)
-                    </span>
+                    @Ui.RecommendationIcon(recommendation.Type, 16)
                     <div class="grow sm">
                         @recommendation.Message
                         <div class="row wrap" style="gap:8px;margin-top:6px">

@@ -1,11 +1,18 @@
 @model QuizAttemptPage
 @{
     ViewData["Title"] = Model.Title;
-    ViewData["Nav"] = "quizzes";
+    ViewData["Nav"] = Model.SectionId == null ? "quizzes" : "roadmap";
     var answers = ViewBag.Answers as Dictionary<int, int> ?? new Dictionary<int, int>();
 }
 <div style="max-width:780px;margin:0 auto">
-    <a class="sm b row mb" style="color:var(--pri)" href="/quizzes">@Ui.Icon("left") Back to quizzes</a>
+    @if (Model.SectionId == null)
+    {
+        <a class="sm b row mb" style="color:var(--pri)" href="/quizzes">@Ui.Icon("left") Back to quizzes</a>
+    }
+    else
+    {
+        <a class="sm b row mb" style="color:var(--pri)" href="/roadmap/sections/@Model.SectionId">@Ui.Icon("left") Back to the section</a>
+    }
     <div class="ph">
         <div><h1>@Model.Title</h1><p>@Model.Questions.Count questions · pass mark @Model.PassMark%</p></div>
     </div>

@@ -60,6 +60,8 @@ public class QuizAttemptPage
     public int AttemptId { get; set; }
     public string Title { get; set; } = "";
     public int PassMark { get; set; }
+    /// <summary>Set when this is the quiz of an AI roadmap section.</summary>
+    public int? SectionId { get; set; }
     public List<QuizQuestion> Questions { get; set; } = new();
 }
 

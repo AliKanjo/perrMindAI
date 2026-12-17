@@ -397,6 +397,6 @@ SELECT 1, 'Tutor application approved', 'tutor_applications', application_id, NU
 FROM tutor_applications WHERE status = 'Approved';
 INSERT INTO audit_logs (admin_id, action, target_table, target_id, details, created_at) VALUES
  (1, 'Tutor application rejected', 'tutor_applications', 9, 'Transcript not legible', @T - INTERVAL 10 DAY),
- (1, 'Report decided: UserSuspended', 'reports', 4, 'Second offence - account suspended.', @T - INTERVAL 8 DAY);
+ (1, 'Report decided: user suspended', 'reports', 4, 'Second offence - account suspended.', @T - INTERVAL 8 DAY);
 
 COMMIT;

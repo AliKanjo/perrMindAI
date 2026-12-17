@@ -82,7 +82,7 @@ public class TutorProfileForm
     public string? Bio { get; set; }
 
     [Required(ErrorMessage = "Please enter your hourly rate.")]
-    [Range(0, 500, ErrorMessage = "The hourly rate must be between 0 and 500.")]
+    [Range(0.0, 500.0, ErrorMessage = "The hourly rate must be between 0 and 500.")]
     [Display(Name = "Hourly rate")]
     public decimal? HourlyRate { get; set; }
 

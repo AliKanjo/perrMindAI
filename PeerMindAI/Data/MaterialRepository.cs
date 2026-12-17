@@ -1,3 +1,4 @@
+using System.Data.Common;
 using PeerMindAI.Models;
 
 namespace PeerMindAI.Data;
@@ -103,14 +104,7 @@ public class MaterialRepository
               FROM document_chunks ch JOIN course_materials m ON m.material_id = ch.material_id
               WHERE m.material_id = @material_id AND m.uploaded_by = @student_id
               ORDER BY ch.chunk_index",
-            r => new SourceChunk
-            {
-                ChunkId = r.Int("chunk_id"),
-                MaterialId = r.Int("material_id"),
-                FileName = r.Text("file_name"),
-                PageNumber = r.IntOrNull("page_number"),
-                Content = r.Text("content")
-            },
+            ReadChunk,
             Database.In("@material_id", materialId),
             Database.In("@student_id", studentId));
 
@@ -126,14 +120,17 @@ public class MaterialRepository
               WHERE m.uploaded_by = @student_id AND m.processing_status = 'Processed' AND m.use_as_ai_source = 1
                 AND (@course_id IS NULL OR m.course_id = @course_id)
               ORDER BY m.material_id, ch.chunk_index",
-            r => new SourceChunk
-            {
-                ChunkId = r.Int("chunk_id"),
-                MaterialId = r.Int("material_id"),
-                FileName = r.Text("file_name"),
-                PageNumber = r.IntOrNull("page_number"),
-                Content = r.Text("content")
-            },
+            ReadChunk,
             Database.In("@student_id", studentId),
             Database.In("@course_id", courseId));
+
+    /// <summary>Reads one page of text (chunk_id, material_id, file_name, page_number, content); also used by RoadmapRepository.</summary>
+    public static SourceChunk ReadChunk(DbDataReader r) => new()
+    {
+        ChunkId = r.Int("chunk_id"),
+        MaterialId = r.Int("material_id"),
+        FileName = r.Text("file_name"),
+        PageNumber = r.IntOrNull("page_number"),
+        Content = r.Text("content")
+    };
 }

@@ -42,6 +42,35 @@ public static partial class SourceFinder
     }
 
     /// <summary>
+    /// Takes pieces spread evenly over the whole list (all pages, not only the first ones) until about
+    /// <paramref name="maxCharacters"/> characters are selected; each piece is cut to <paramref name="maxPerPiece"/>.
+    /// Used to send a whole material or course to the AI within a size limit.
+    /// </summary>
+    public static List<SourceChunk> SpreadSelection(List<SourceChunk> chunks, int maxCharacters, int maxPerPiece = int.MaxValue)
+    {
+        var total = chunks.Sum(c => Math.Min(c.Content.Length, maxPerPiece));
+        var step = total <= maxCharacters ? 1 : (int)Math.Ceiling((double)total / maxCharacters);
+
+        var selected = new List<SourceChunk>();
+        var size = 0;
+        for (var i = 0; i < chunks.Count && size < maxCharacters; i += step)
+        {
+            var chunk = chunks[i];
+            var content = chunk.Content.Length <= maxPerPiece ? chunk.Content : chunk.Content[..maxPerPiece];
+            selected.Add(new SourceChunk
+            {
+                ChunkId = chunk.ChunkId,
+                MaterialId = chunk.MaterialId,
+                FileName = chunk.FileName,
+                PageNumber = chunk.PageNumber,
+                Content = content
+            });
+            size += content.Length;
+        }
+        return selected;
+    }
+
+    /// <summary>
     /// Each distinct keyword found is worth 10 points, and every extra occurrence 1 point,
     /// so a chunk that mentions all the keywords beats one that repeats a single keyword.
     /// </summary>

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using PeerMindAI.Helpers;
 
 namespace PeerMindAI.Services;
 
@@ -99,7 +100,7 @@ public class AiClient
                     HttpStatusCode.TooManyRequests => "The AI service is busy right now. Please wait a moment and try again.",
                     _ => "The AI service returned an error. Please try again later."
                 };
-                throw new AiServiceException(message, $"{Provider} HTTP {(int)response.StatusCode}: {Shorten(json)}");
+                throw new AiServiceException(message, $"{Provider} HTTP {(int)response.StatusCode}: {TextHelper.Shorten(json, 300)}");
             }
 
             try
@@ -110,7 +111,7 @@ public class AiClient
             }
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
             {
-                throw new AiServiceException("The AI service returned an answer that could not be read.", Shorten(json));
+                throw new AiServiceException("The AI service returned an answer that could not be read.", TextHelper.Shorten(json, 300));
             }
         }
     }
@@ -190,5 +191,4 @@ public class AiClient
         return (text, usage.GetProperty("prompt_tokens").GetInt32(), usage.GetProperty("completion_tokens").GetInt32());
     }
 
-    private static string Shorten(string text) => text.Length > 300 ? text[..300] : text;
 }
